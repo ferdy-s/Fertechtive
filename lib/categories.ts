@@ -1,4 +1,4 @@
-// lib/categories.ts
+
 import React, { type ComponentType, type SVGProps } from "react";
 import { Code2, Figma, Images, Megaphone, LayoutGrid } from "lucide-react";
 
@@ -66,7 +66,12 @@ export const CATEGORY_LIST: {
   ...Object.values(CATEGORY_DEFS),
 ];
 
-/** helpers */
+// Memastikan string merupakan kategori yang valid.
+function isCategoryValue(value: string): value is CategoryValue {
+  return Object.prototype.hasOwnProperty.call(CATEGORY_DEFS, value);
+}
+
+/** Helpers */
 export function labelForCategory(c?: CategoryValue | null) {
   return (c && CATEGORY_DEFS[c]?.label) || "Lainnya";
 }
@@ -78,11 +83,13 @@ export function iconForCategory(c?: CategoryValue | null) {
 
 export function normalizeTags(input?: string | string[] | null): string[] {
   const raw = Array.isArray(input) ? input.join(",") : (input ?? "");
+
   const list = raw
     .split(/[,\n]/)
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
-  // unique
+
+  // Unique tags
   return Array.from(new Set(list));
 }
 
@@ -92,20 +99,30 @@ export function deriveCategory(input: {
   title?: string | null;
   description?: string | null;
 }): CategoryValue | undefined {
-  // explicit category
+  // 1. Explicit category
   const c = (input.category ?? "").toLowerCase();
-  if (c && (Object.keys(CATEGORY_DEFS) as CategoryValue[]).includes(c as any)) {
-    return c as CategoryValue;
+
+  if (isCategoryValue(c)) {
+    return c;
   }
-  // by tags
+
+  // 2. By tags
   const tags = (input.tags ?? []).map((t) => t.toLowerCase());
+
   for (const key of Object.keys(CATEGORY_DEFS) as CategoryValue[]) {
-    if (tags.some((t) => CATEGORY_DEFS[key].tags.includes(t))) return key;
+    if (tags.some((t) => CATEGORY_DEFS[key].tags.includes(t))) {
+      return key;
+    }
   }
-  // by text blob
+
+  // 3. By title and description
   const blob = `${input.title ?? ""} ${input.description ?? ""}`.toLowerCase();
+
   for (const key of Object.keys(CATEGORY_DEFS) as CategoryValue[]) {
-    if (CATEGORY_DEFS[key].tags.some((t) => blob.includes(t))) return key;
+    if (CATEGORY_DEFS[key].tags.some((t) => blob.includes(t))) {
+      return key;
+    }
   }
+
   return undefined;
 }

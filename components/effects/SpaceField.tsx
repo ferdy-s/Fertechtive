@@ -28,7 +28,7 @@ export default function SpaceField({
     ro.observe(canvas);
 
     // 🔥 TURUNKAN jumlah star
-    let count = Math.max(60, Math.min(140, Math.floor((w * h) / 1800)));
+    const count = Math.max(60, Math.min(140, Math.floor((w * h) / 1800)));
 
     type Star = { x: number; y: number; z: number; r: number; vy: number };
     let stars: Star[] = [];

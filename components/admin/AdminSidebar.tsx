@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -9,7 +10,9 @@ import {
   Boxes,
   Newspaper,
   Mail,
-  Settings as SettingsIcon,
+  Settings,
+  X,
+  ShieldCheck,
 } from "lucide-react";
 
 type NavItem = {
@@ -23,7 +26,7 @@ const NAV: NavItem[] = [
   { href: "/admin/projects", label: "Projects", Icon: Boxes },
   { href: "/admin/posts", label: "Posts", Icon: Newspaper },
   { href: "/admin/cv", label: "CV Requests", Icon: Mail },
-  { href: "/admin/settings", label: "Settings", Icon: SettingsIcon },
+  { href: "/admin/settings", label: "Settings", Icon: Settings },
 ];
 
 export default function AdminSidebar() {
@@ -32,102 +35,109 @@ export default function AdminSidebar() {
 
   useEffect(() => {
     const openHandler = () => setOpen(true);
-    document.addEventListener("open-admin-sidebar", openHandler as any);
-    return () =>
-      document.removeEventListener("open-admin-sidebar", openHandler as any);
+
+    document.addEventListener("open-admin-sidebar", openHandler);
+
+    return () => {
+      document.removeEventListener("open-admin-sidebar", openHandler);
+    };
   }, []);
 
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
 
   return (
     <>
       {open && (
-        <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+        <button
+          type="button"
+          aria-label="Close navigation"
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
           onClick={() => setOpen(false)}
         />
       )}
 
       <aside
-        className={`fixed z-50 inset-y-0 left-0 w-72
-        border-r border-white/10
-        bg-[#0b0d12]/80 backdrop-blur-xl
-        shadow-[0_0_35px_-18px_rgba(124,58,237,0.55)]
-        transition-transform duration-300 lg:translate-x-0
-        ${open ? "translate-x-0" : "-translate-x-full"}`}
+        id="admin-sidebar"
         aria-label="Admin sidebar"
+        className={`
+          fixed inset-y-0 left-0 z-50 flex w-72 flex-col
+          border-r border-zinc-200 bg-white
+          text-zinc-900 shadow-xl
+          transition-transform duration-300
+          dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100
+          lg:translate-x-0
+          ${open ? "translate-x-0" : "-translate-x-full"}
+        `}
       >
-        {/* Top brand / close */}
-        <div className="h-16 px-7 flex items-center justify-between border-b border-white/10">
-          <div className="flex items-center gap-2">
-            <div className="text-base font-semibold tracking-tight">
-              <span className="text-zinc-200">Fertechtive</span>{" "}
-              <span className="text-zinc-400">Admin</span>
+        {/* Brand */}
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-zinc-200 px-6 dark:border-zinc-800">
+          <Link href="/admin" className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
+              <span className="text-sm font-bold">F</span>
             </div>
-          </div>
+
+            <div>
+              <p className="text-sm font-bold tracking-tight">
+                Fertechtive
+              </p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Administration
+              </p>
+            </div>
+          </Link>
+
           <button
-            className="lg:hidden rounded-lg border border-white/10 bg-white/5 p-2 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/50"
+            type="button"
             onClick={() => setOpen(false)}
             aria-label="Close sidebar"
+            className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24">
-              <path
-                fill="currentColor"
-                d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3l6.3-6.3-6.3-6.3L4.3 4.3l6.3 6.3 6.3-6.3z"
-              />
-            </svg>
+            <X size={18} />
           </button>
         </div>
 
-        {/* Nav */}
-        <nav className="px-3 py-4">
-          <p className="px-3 pb-2 text-[10px] uppercase tracking-[0.15em] text-zinc-500">
-            Navigation
+        {/* Navigation */}
+        <nav className="flex-1 overflow-y-auto px-4 py-6">
+          <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            Main Menu
           </p>
 
           <ul className="space-y-1.5">
             {NAV.map(({ href, label, Icon }) => {
               const active =
-                pathname === href || pathname.startsWith(href + "/");
-              return (
-                <li key={href} className="relative">
-                  {/* Left active bar */}
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-0 top-1/2 -translate-y-1/2 h-8 w-[3px] rounded-r bg-gradient-to-b from-violet-400 to-fuchsia-500 shadow-[0_0_12px] shadow-violet-600/60"
-                    />
-                  )}
+                pathname === href || pathname.startsWith(`${href}/`);
 
+              return (
+                <li key={href}>
                   <Link
                     href={href}
-                    className={[
-                      "group flex items-center gap-3 pl-4 pr-3 py-2.5 rounded-xl text-sm",
-                      "border transition ring-1 ring-inset",
-                      active
-                        ? "border-violet-500/30 ring-white/5 bg-violet-500/[0.10] hover:bg-violet-500/[0.16] text-zinc-100"
-                        : "border-white/10 ring-white/5 bg-white/5 hover:bg-white/10 text-zinc-300",
-                    ].join(" ")}
                     aria-current={active ? "page" : undefined}
-                  >
-                    <span
-                      className={[
-                        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+                    className={`
+                      group flex items-center gap-3 rounded-xl px-3 py-2.5
+                      text-sm font-medium transition-colors
+                      ${
                         active
-                          ? "bg-violet-500/15 border border-violet-500/30"
-                          : "bg-white/5 border border-white/10 group-hover:border-white/20",
-                      ].join(" ")}
-                    >
-                      <Icon
-                        size={16}
-                        className={active ? "text-violet-300" : "text-zinc-300"}
-                      />
-                    </span>
+                          ? "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400"
+                          : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-white"
+                      }
+                    `}
+                  >
+                    <Icon
+                      size={19}
+                      strokeWidth={active ? 2.3 : 1.8}
+                      className={
+                        active
+                          ? "text-blue-600 dark:text-blue-400"
+                          : "text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200"
+                      }
+                    />
 
-                    <span className="truncate">{label}</span>
+                    <span className="flex-1">{label}</span>
 
                     {active && (
-                      <span className="ml-auto h-2 w-2 rounded-full bg-violet-400 shadow-[0_0_10px] shadow-violet-500/70" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
                     )}
                   </Link>
                 </li>
@@ -136,14 +146,21 @@ export default function AdminSidebar() {
           </ul>
         </nav>
 
-        {/* Footer / status */}
-        <div className="absolute bottom-0 inset-x-0 p-4 border-t border-white/10">
-          <div className="text-[11px] text-zinc-400">
-            <div className="flex items-center justify-between">
-              <span>Data encrypted</span>
-              <span className="h-2 w-2 rounded-full bg-emerald-400/90 shadow-[0_0_10px] shadow-emerald-500/70" />
+        {/* Footer */}
+        <div className="shrink-0 border-t border-zinc-200 p-4 dark:border-zinc-800">
+          <div className="flex items-center gap-3 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400">
+              <ShieldCheck size={18} />
             </div>
-            <div className="mt-1 text-zinc-500">Role-based access</div>
+
+            <div>
+              <p className="text-xs font-semibold">
+                Admin Workspace
+              </p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Secure administration
+              </p>
+            </div>
           </div>
         </div>
       </aside>

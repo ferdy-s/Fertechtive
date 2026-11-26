@@ -1,14 +1,12 @@
 "use client";
-
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import Head from "./head";
 import Image from "next/image";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Sparkles,
   Layers,
   Cpu,
-  Globe,
   PenTool,
   CheckCircle2,
   ArrowRight,
@@ -17,7 +15,6 @@ import {
   Users,
   LayoutGrid,
   Zap,
-  PanelLeft,
   Code2,
   RefreshCw,
 } from "lucide-react";
@@ -27,123 +24,143 @@ import {
   useEffect,
   useMemo,
   type ReactNode,
-  type ElementType,
 } from "react";
 import { useActionState } from "react";
 import { createCvRequest } from "@/app/admin/cv/actions";
-
-/* ---------- util ---------- */
-function cx(...cls: Array<string | false | null | undefined>) {
-  return cls.filter(Boolean).join(" ");
-}
 
 /* ================== PAGE ================== */
 export default function Page() {
   return (
     <main
       role="main"
-      className="relative isolate overflow-hidden bg-deep-950 text-white pt-28 md:pt-32 pb-10"
+      className="relative isolate overflow-hidden bg-[#090909] pb-28 pt-28 text-white md:pb-10 md:pt-32"
     >
       {/* background ringan dan aman performa */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-b from-deep-900 via-deep-950 to-black"
+        className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-b from-[#101010] via-black to-black"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute -top-40 -left-40 h-[280px] w-[280px] rounded-full bg-cyan-500/10 blur-2xl -z-10"
+        className="pointer-events-none absolute -top-40 -left-40 h-[280px] w-[280px] rounded-full bg-white/[0.025] blur-3xl -z-10"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute -bottom-40 -right-40 h-[280px] w-[280px] rounded-full bg-violet-500/10 blur-2xl -z-10"
+        className="pointer-events-none absolute -bottom-40 -right-40 h-[280px] w-[280px] rounded-full bg-white/[0.02] blur-3xl -z-10"
       />
 
       {/* container */}
-      <div className="mx-auto max-w-screen-2xl px-6 lg:px-10 space-y-16 md:space-y-20 pt-6 md:pt-8 lg:pt-10">
+      <div className="mx-auto w-full max-w-[1440px] space-y-16 px-5 pb-2 pt-6 sm:px-8 md:space-y-20 md:pt-8 lg:px-12 lg:pt-10">
         {/* ===== Breadcrumb + JSON-LD ===== */}
 
-        {/* ===== HERO ===== */}
-        <header className="grid items-start gap-10 md:grid-cols-12">
-          {/* kiri */}
-          <div className="md:col-span-7 max-w-3xl md:pl-6 lg:pl-10">
+        {/* ===== HERO: MATCH PORTFOLIO LAYOUT ===== */}
+        <header className="grid items-center gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:gap-12 xl:gap-16">
+          {/* COPY + CTA */}
+          <div className="order-1 min-w-0 max-w-none">
+            <FadeIn
+              as="p"
+              className="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/45 sm:text-xs"
+            >
+              TENTANG · FERTECHTIVE
+            </FadeIn>
+
             <FadeIn
               as="h1"
-              className="text-3xl md:text-5xl lg:text-[56px] font-bold leading-tight tracking-tight"
+              delay={0.04}
+              className="mt-4 max-w-2xl text-[clamp(2.15rem,6vw,4.25rem)] font-bold leading-[1.04] tracking-[-0.045em]"
             >
-              Tentang{" "}
-              <span className="font-bold underline decoration-white/20 underline-offset-8">
-                Fertechtive
-              </span>
+              Tentang <span className="text-white/55">Fertechtive</span>
             </FadeIn>
 
             <FadeIn
+              as="div"
               delay={0.08}
-              as="p"
-              className="mt-5 text-[15px] md:text-[17px] lg:text-[15px] text-white/80 leading-relaxed max-w-2xl"
+              className="mt-5 max-w-xl space-y-4 text-sm leading-7 text-white/65 sm:text-base sm:leading-8"
             >
-              <strong>Fertechtive</strong> adalah identitas personal dari{" "}
-<strong>Ferdy Salsabilla</strong>, seorang{" "}
-<strong>Programmer</strong>{" "}
-dengan pengalaman lebih dari tiga tahun. <br />
-<br />
-Platform ini menjadi ruang untuk mendokumentasikan karya dan
-eksperimen saya dalam bidang <strong>Programming</strong>,{" "}
-<strong>UI/UX Design</strong>, <strong>Graphic Design</strong>, dan{" "}
-<strong>Digital Marketing</strong>, dengan fokus pada pengembangan
-produk digital yang fungsional, intuitif, berkinerja baik, dan
-berkelanjutan.
+             <p>
+  <strong className="font-semibold text-white">Fertechtive</strong> adalah identitas personal dari{" "}
+  <strong className="font-semibold text-white">Ferdy Salsabilla</strong>, seorang Programmer dengan pengalaman lebih dari tiga tahun, sekaligus ruang untuk mendokumentasikan karya dan eksperimen di bidang Programming, UI/UX Design, Graphic Design, dan Digital Marketing.
+</p>
             </FadeIn>
 
-            <div className="mt-6 flex flex-wrap gap-3">
-              <PrimaryLink href="/portfolio">Lihat Portfolio</PrimaryLink>
-              <RequestCvButton />
-            </div>
+          <div className="
+  fixed inset-x-0 bottom-0 z-40
+  grid grid-cols-2
+  border-t border-white/10
+  bg-black/95
+  pb-[env(safe-area-inset-bottom)]
+  backdrop-blur-xl
+
+  sm:static sm:mt-7 sm:flex sm:w-fit
+  sm:gap-3 sm:border-0
+  sm:bg-transparent sm:p-0
+  sm:backdrop-blur-none
+">
+  <PrimaryLink href="/portfolio">
+    Lihat Portfolio
+  </PrimaryLink>
+
+  <RequestCvButton />
+</div>
           </div>
 
-          {/* kanan: foto */}
-          <FadeIn className="md:col-span-5 order-first md:order-none">
-            <Image
-              src="/cover_tetang_fertechtive.webp"
-              alt="foto Ferdy Salsabilla"
-              width={640}
-              height={410}
-              priority
-              sizes="(max-width: 768px) 100vw, 640px"
-              className="h-auto w-full rounded-2xl border border-white/10 object-cover shadow-xl"
-            />
+          {/* VISUAL */}
+          <FadeIn className="order-2 min-w-0">
+            <figure className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#151515]">
+              <Image
+                src="/cover_tetang_fertechtive.webp"
+                alt="Ferdy Salsabilla — Fertechtive"
+                fill
+                priority
+                sizes="(max-width: 767px) 100vw, (max-width: 1279px) 52vw, 880px"
+                className="object-cover object-center"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10"
+              />
+            </figure>
           </FadeIn>
         </header>
 
         {/* ===== ENTERPRISE SAAS PROFESSIONAL MODULE ===== */}
         <section>
-          <div className="mx-auto max-w-[1850px] px-6 md:px-12 lg:px-15">
-            {(() => {
-              const [active, setActive] = useState("approach");
+          <div className="mx-auto max-w-[1440px]">
+            <ProfessionalModules />
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
 
-              const modules = [
-                {
-                  id: "approach",
-                  title: "Pendekatan",
-                  icon: <Sparkles className="h-5 w-5" />,
-                },
-                {
-                  id: "skills",
-                  title: "Kemampuan",
-                  icon: <Cpu className="h-5 w-5" />,
-                },
-                {
-                  id: "tools",
-                  title: "Tools",
-                  icon: <Layers className="h-5 w-5" />,
-                },
-                {
-                  id: "expertise",
-                  title: "Bidang",
-                  icon: <CheckCircle2 className="h-5 w-5" />,
-                },
-              ];
+function ProfessionalModules() {
+  const [active, setActive] = useState("approach");
 
-              return (
+  const modules = [
+    {
+      id: "approach",
+      title: "Pendekatan",
+      icon: <Sparkles className="h-5 w-5" />,
+    },
+    {
+      id: "skills",
+      title: "Kemampuan",
+      icon: <Cpu className="h-5 w-5" />,
+    },
+    {
+      id: "tools",
+      title: "Tools",
+      icon: <Layers className="h-5 w-5" />,
+    },
+    {
+      id: "expertise",
+      title: "Bidang",
+      icon: <CheckCircle2 className="h-5 w-5" />,
+    },
+  ];
+
+  return (
                 <section className="grid lg:grid-cols-[260px_1fr] gap-16">
                   {/* SIDEBAR */}
                   <nav
@@ -151,38 +168,36 @@ berkelanjutan.
                     className="lg:sticky lg:top-28 h-fit"
                   >
 
-                    <div className="flex lg:flex-col gap-3 overflow-x-auto lg:overflow-visible">
-                     {modules.map((m) => (
-  <button
-    key={m.id}
-    onClick={() => setActive(m.id)}
-    aria-label={m.title}
-    aria-current={active === m.id ? "page" : undefined}
-    className={`
-      group flex items-center justify-center lg:justify-start gap-3
-      px-4 py-3 lg:px-5 lg:py-4 rounded-xl
-      backdrop-blur-xl
-      transition min-w-[60px] lg:min-w-full
-      ${
-        active === m.id
-          ? "bg-white/15 text-white shadow-xl"
-          : "text-white/60 hover:text-white hover:bg-white/[0.08]"
-      }
-    `}
-  >
-    <div
-      className="flex items-center justify-center"
-      aria-hidden="true"
-    >
-      {m.icon}
-    </div>
+                    <div className="grid w-full grid-cols-4 gap-2 lg:flex lg:flex-col lg:gap-3">
+  {modules.map((m) => (
+    <button
+      key={m.id}
+      type="button"
+      onClick={() => setActive(m.id)}
+      aria-label={m.title}
+      aria-current={active === m.id ? "page" : undefined}
+      className={`
+        group flex h-14 w-full min-w-0 items-center justify-center
+        rounded-xl p-0 transition-all duration-200
+        lg:h-auto lg:min-h-14 lg:justify-start lg:gap-3 lg:px-5 lg:py-4
 
-    <span className="hidden lg:block text-sm font-medium">
-      {m.title}
-    </span>
-  </button>
-))}
-                    </div>
+        ${
+          active === m.id
+            ? "bg-white/15 text-white"
+            : "bg-transparent text-white/55 hover:bg-white/[0.06] hover:text-white"
+        }
+      `}
+    >
+      <span className="flex shrink-0 items-center justify-center">
+        {m.icon}
+      </span>
+
+      <span className="hidden text-sm font-medium lg:block">
+        {m.title}
+      </span>
+    </button>
+  ))}
+</div>
                   </nav>
 
                 {/* CONTENT */}
@@ -871,17 +886,20 @@ item.category === "UI UX Design" ? (
                   "
                 >
                   <div className="flex items-center justify-center w-9 h-9 shrink-0">
-                    <img
+                    <Image
                       src={tool.icon}
                       alt={`${tool.name} technology icon`}
                       width={32}
                       height={32}
+                      unoptimized
                       loading="lazy"
                       decoding="async"
                       className="
                         w-8
                         h-8
                         object-contain
+                        grayscale
+                        opacity-80
                         transition-transform
                         duration-200
                         group-hover:scale-[1.02]
@@ -926,14 +944,15 @@ item.category === "UI UX Design" ? (
         "
       >
         <div className="flex items-center justify-center w-9 h-9 shrink-0">
-          <img
+          <Image
             src={tool.icon}
             alt={`${tool.name} tool icon`}
             width={32}
             height={32}
+            unoptimized
             loading="lazy"
             decoding="async"
-            className="w-8 h-8 object-contain"
+            className="w-8 h-8 object-contain grayscale opacity-80"
           />
         </div>
 
@@ -1046,12 +1065,6 @@ item.category === "UI UX Design" ? (
                     )}
                   </div>
                 </section>
-              );
-            })()}
-          </div>
-        </section>
-      </div>
-    </main>
   );
 }
 
@@ -1062,14 +1075,13 @@ function FadeIn({
   children,
   delay = 0,
 }: {
-  as?: ElementType;
+  as?: "div" | "p" | "h1";
   className?: string;
   children: ReactNode;
   delay?: number;
 }) {
   const shouldReduce = useReducedMotion();
-  const Tag = (as || "div") as keyof typeof motion;
-  const MotionTag = (motion as any)[Tag] ?? motion.div;
+  const MotionTag = as === "p" ? motion.p : as === "h1" ? motion.h1 : motion.div;
 
   // Always render the same element with the same className on SSR & client.
   // No initial inline styles => no attribute diffs during hydration.
@@ -1093,24 +1105,47 @@ function FadeIn({
 /* ===== Modal Request CV + Captcha lokal tanpa pihak eksternal ===== */
 function RequestCvButton() {
   const [open, setOpen] = useState(false);
+
   return (
     <>
       <button
+        type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-2 rounded-full border border-white/25 px-6 py-2 text-sm font-medium hover:bg-white/10 transition"
         aria-haspopup="dialog"
         aria-expanded={open}
+        className="
+          inline-flex h-14 w-full items-center justify-center
+          gap-2 rounded-none border-0
+          border-l border-white/15
+          bg-[#151515] px-3
+          text-center text-sm font-semibold text-white
+          transition hover:bg-[#222222]
+          focus-visible:outline-none
+          focus-visible:ring-2 focus-visible:ring-inset
+          focus-visible:ring-white/60
+
+          sm:h-11 sm:w-auto sm:rounded-full
+          sm:border sm:border-white/20
+          sm:bg-transparent sm:px-6
+          sm:hover:border-white/40
+          sm:hover:bg-white/[0.06]
+        "
       >
-        Request CV <ArrowRight className="h-4 w-4" aria-hidden />
+        Request CV
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </button>
+
       {open && <CvModal onClose={() => setOpen(false)} />}
     </>
   );
 }
-
 function CvModal({ onClose }: { onClose: () => void }) {
   const id = useId();
+  const [mounted, setMounted] = useState(false);
 
+useEffect(() => {
+  setMounted(true);
+}, []);
   // kirim ke Server Action createCvRequest
   const initialState: { ok: string | null; error: string | null } = {
     ok: null,
@@ -1166,124 +1201,191 @@ function CvModal({ onClose }: { onClose: () => void }) {
     }
     setCaptchaError(null);
   }
+if (!mounted) return null;
+  return createPortal(
+  <div className="
+    fixed inset-0 z-[100]
+    flex items-center justify-center
+    bg-black/80
+    p-4 sm:p-6
+    backdrop-blur-sm
+  ">
+    <button
+      type="button"
+      className="absolute inset-0 cursor-default"
+      onClick={onClose}
+      aria-label="Tutup modal"
+    />
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-start md:items-center justify-center px-7 pt-24 pb-10">
-      <button
-        className="absolute inset-0 bg-black/90 backdrop-blur-sm"
-        onClick={onClose}
-        aria-label="Tutup modal"
-      />
-      <div
-        role="dialog"
-        aria-labelledby={`${id}-title`}
-        aria-modal="true"
-        className="
-relative z-10
-w-full max-w-lg
-rounded-2xl
-border border-white/10
-bg-deep-900
-p-5 md:p-6
-shadow-2xl
-max-h-[85vh] overflow-y-auto
-"
+    <div
+      role="dialog"
+      aria-labelledby={`${id}-title`}
+      aria-modal="true"
+      className="
+        relative z-10
+        flex max-h-[calc(100dvh-2rem)]
+        w-full max-w-lg flex-col
+        overflow-y-auto overscroll-contain
+        rounded-2xl
+        border border-white/10
+        bg-[#111111]
+        p-5 sm:p-6
+        shadow-2xl
+      "
+    >
+      <h3
+        id={`${id}-title`}
+        className="text-center text-xl font-semibold sm:text-2xl"
       >
-        <h3
-          id={`${id}-title`}
-          className="text-xl md:text-2xl text-center font-semibold"
-        >
-          Request CV
-        </h3>
+        Request CV
+      </h3>
 
-        <form
-          action={formAction}
-          className="mt-4 space-y-4"
-          noValidate
-          onSubmit={handleSubmit}
-        >
-          {/* honeypot */}
-          <div className="sr-only" aria-hidden>
-            <label>
-              Jangan diisi
-              <input name="hp" type="text" tabIndex={-1} autoComplete="off" />
-            </label>
+      <form
+        action={formAction}
+        className="mt-5 space-y-4"
+        noValidate
+        onSubmit={handleSubmit}
+      >
+        {/* Honeypot */}
+        <div className="sr-only" aria-hidden="true">
+          <label>
+            Jangan diisi
+            <input
+              name="hp"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+            />
+          </label>
+        </div>
+
+        {/* Time trap */}
+        <input
+          type="hidden"
+          name="openedAt"
+          value={String(openedAt)}
+        />
+
+        <Field
+          label="Nama Lengkap"
+          name="fullName"
+          required
+        />
+
+        <Field
+          label="Email"
+          name="email"
+          type="email"
+          required
+        />
+
+        <Field
+          label="Perusahaan atau Organisasi (opsional)"
+          name="company"
+        />
+
+        <TextareaField
+          label="Pesan (opsional)"
+          name="message"
+        />
+
+        {/* Captcha */}
+        <div className="grid gap-2">
+          <label className="text-sm text-white/80">
+            Verifikasi
+          </label>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[auto_1fr]">
+            <span className="
+              flex min-h-11 items-center justify-center
+              rounded-lg border border-white/15
+              bg-black/40 px-4 text-sm
+            ">
+              {a} {op} {b} = ?
+            </span>
+
+            <input
+              inputMode="numeric"
+              pattern="[0-9]*"
+              name="captchaAnswer"
+              value={captchaInput}
+              onChange={(e) => setCaptchaInput(e.target.value)}
+              className="
+                min-w-0 w-full min-h-11
+                rounded-lg border border-white/15
+                bg-black/40 px-3 py-2
+                text-sm text-white outline-none
+                focus:border-white/40
+              "
+              aria-describedby={`${id}-capdesc`}
+              required
+            />
+
+            <input
+              type="hidden"
+              name="captchaQuestion"
+              value={`${a}${op}${b}`}
+            />
           </div>
 
-          {/* time trap */}
-          <input type="hidden" name="openedAt" value={String(openedAt)} />
+          <p
+            id={`${id}-capdesc`}
+            className="text-xs leading-relaxed text-white/50"
+          >
+            Jawab operasi di atas untuk mengirim permintaan.
+          </p>
 
-          <Field label="Nama Lengkap" name="fullName" required />
-          <Field label="Email" name="email" type="email" required />
-          <Field label="Perusahaan atau Organisasi (opsional)" name="company" />
-          <TextareaField label="Pesan (opsional)" name="message" />
-
-          {/* Captcha */}
-          <div className="grid gap-1">
-            <label className="text-sm md:text-[15px] text-white/80">
-              Verifikasi
-            </label>
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <span className="rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm md:text-[15px]">
-                {a} {op} {b} = ?
-              </span>
-              <input
-                inputMode="numeric"
-                pattern="[0-9]*"
-                name="captchaAnswer"
-                value={captchaInput}
-                onChange={(e) => setCaptchaInput(e.target.value)}
-                className="flex-1 rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm md:text-[15px] outline-none focus:border-white/40"
-                aria-describedby={`${id}-capdesc`}
-                required
-              />
-              <input
-                type="hidden"
-                name="captchaQuestion"
-                value={`${a}${op}${b}`}
-              />
-            </div>
-            <p
-              id={`${id}-capdesc`}
-              className="text-[12px] md:text-[13px] text-white/60"
-            >
-              Jawab operasi di atas untuk mengirim permintaan.
-            </p>
-            <p aria-live="polite" className="text-sm text-rose-400">
+          {captchaError && (
+            <p role="alert" className="text-sm text-white/70">
               {captchaError}
             </p>
-          </div>
-
-          <div className="flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full border border-white/25 px-4 py-2 text-sm hover:bg-white/10"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={pending}
-              className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black shadow disabled:opacity-60"
-            >
-              {pending ? "Mengirim…" : "Kirim"}
-            </button>
-          </div>
-
-          {state.error && (
-            <p className="text-sm text-rose-400">{state.error}</p>
           )}
-          {state.ok && (
-            <p className="text-sm text-emerald-300">
-              {state.ok ||
-                "Terima kasih. Verifikasi akan dikirim melalui email sebelum CV PDF dikirim."}
-            </p>
-          )}
-        </form>
-      </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="
+              h-11 rounded-full border border-white/20
+              px-5 text-sm text-white
+              transition hover:bg-white/[0.06]
+            "
+          >
+            Batal
+          </button>
+
+          <button
+            type="submit"
+            disabled={pending}
+            className="
+              h-11 rounded-full bg-white px-6
+              text-sm font-semibold text-black
+              transition hover:bg-white/90
+              disabled:cursor-not-allowed disabled:opacity-50
+            "
+          >
+            {pending ? "Mengirim..." : "Kirim Permintaan"}
+          </button>
+        </div>
+
+        {state.error && (
+          <p role="alert" className="text-sm text-white/70">
+            {state.error}
+          </p>
+        )}
+
+        {state.ok && (
+          <p role="status" className="text-sm text-white/75">
+            {state.ok}
+          </p>
+        )}
+      </form>
     </div>
-  );
+  </div>,
+  document.body
+);
 }
 
 function Field({
@@ -1300,7 +1402,7 @@ function Field({
   return (
     <div className="grid gap-1">
       <label className="text-sm md:text-[15px] text-white/80">
-        {label} {required && <span className="text-rose-400">*</span>}
+        {label} {required && <span className="text-white/60">*</span>}
       </label>
       <input
         name={name}
@@ -1336,7 +1438,16 @@ function PrimaryLink({
   return (
     <Link
       href={href}
-      className="rounded-full bg-white px-6 py-2 text-sm md:text-[15px] font-semibold text-black shadow hover:opacity-90 transition"
+      className="
+        inline-flex h-14 w-full items-center justify-center
+        rounded-none border-0
+        bg-white px-3
+        text-center text-sm font-semibold text-black
+        transition hover:bg-white/90
+
+        sm:h-11 sm:w-auto sm:rounded-full
+        sm:border sm:border-white sm:px-6
+      "
     >
       {children}
     </Link>

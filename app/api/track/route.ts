@@ -1,17 +1,45 @@
+
 import { prisma } from "@/lib/prisma";
+
+type TrackPayload = {
+  type?: string;
+  slug?: string;
+};
+
+type ViewEventDelegate = {
+  create: (args: {
+    data: {
+      type: string;
+      slug: string;
+    };
+  }) => Promise<unknown>;
+};
+
+type PrismaWithOptionalViewEvent = typeof prisma & {
+  viewEvent?: ViewEventDelegate;
+};
 
 export async function POST(req: Request) {
   try {
-    const { type, slug } = await req.json();
-    if (!type || !slug) return new Response("Bad request", { status: 400 });
+    const body = (await req.json()) as TrackPayload;
+    const { type, slug } = body;
 
-    // Jika model ViewEvent belum ada, ini akan no-op
-    const client: any = prisma as any;
-    if (client.viewEvent?.create) {
-      await client.viewEvent.create({ data: { type, slug } });
+    if (!type || !slug) {
+      return new Response("Bad request", { status: 400 });
     }
+
+    // Jika model ViewEvent belum tersedia, tracking tidak dijalankan.
+    const client = prisma as PrismaWithOptionalViewEvent;
+
+    if (client.viewEvent?.create) {
+      await client.viewEvent.create({
+        data: { type, slug },
+      });
+    }
+
     return new Response("ok");
-  } catch (e) {
-    return new Response("ok"); // jangan ganggu UX jika tracking gagal
+  } catch {
+    // Tracking tidak boleh mengganggu pengalaman pengguna.
+    return new Response("ok");
   }
 }

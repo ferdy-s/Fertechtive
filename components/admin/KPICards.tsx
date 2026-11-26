@@ -1,16 +1,54 @@
-import { prisma } from "@/lib/prisma";
-import { Boxes, FileText, Inbox, Eye } from "lucide-react";
-export const runtime = "nodejs";
+
+import { prisma } from "@/lib/prisma"
+import {
+  Boxes,
+  FileText,
+  Inbox,
+  Eye,
+  ArrowUpRight,
+  Activity,
+} from "lucide-react"
+import type { LucideIcon } from "lucide-react"
+
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+
+import { Badge } from "@/components/ui/badge"
+
+export const runtime = "nodejs"
+
+type KPIItem = {
+  label: string
+  value: number
+  description: string
+  Icon: LucideIcon
+  badge?: string
+}
+
+const numberFormatter = new Intl.NumberFormat("id-ID")
 
 async function getViews7d(): Promise<number> {
   try {
-    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const count = await (prisma as any).viewEvent?.count?.({
-      where: { createdAt: { gte: since } },
-    });
-    return count ?? 0;
+    const since = new Date(
+      Date.now() - 7 * 24 * 60 * 60 * 1000
+    )
+
+    const result = await prisma.$queryRaw<
+      Array<{ total: bigint }>
+    >`
+      SELECT COUNT(*) AS total
+      FROM "ViewEvent"
+      WHERE "createdAt" >= ${since}
+    `
+
+    return Number(result[0]?.total ?? 0n)
   } catch {
-    return 0;
+    // Tetap aman apabila tabel ViewEvent belum tersedia.
+    return 0
   }
 }
 
@@ -20,107 +58,144 @@ export default async function KPICards() {
     prisma.post.count(),
     prisma.cvRequest.count(),
     getViews7d(),
-  ]);
+  ])
 
-  const cards = [
+  const cards: KPIItem[] = [
     {
       label: "Projects",
       value: projects,
-      hint: "total items",
-      accent: "from-cyan-400/25 via-cyan-500/15 to-transparent",
-      chip: "from-cyan-500/25 to-cyan-400/15",
+      description: "Total portfolio projects",
       Icon: Boxes,
     },
     {
       label: "Posts",
       value: posts,
-      hint: "total articles",
-      accent: "from-emerald-400/25 via-emerald-500/15 to-transparent",
-      chip: "from-emerald-500/25 to-emerald-400/15",
+      description: "Total artikel tersimpan",
       Icon: FileText,
     },
     {
       label: "CV Requests",
       value: cv,
-      hint: "inbox items",
-      accent: "from-amber-400/25 via-amber-500/15 to-transparent",
-      chip: "from-amber-500/25 to-amber-400/15",
+      description: "Total permintaan CV masuk",
       Icon: Inbox,
     },
     {
       label: "Views (7d)",
       value: views7d,
-      hint: "portfolio & blog",
-      accent: "from-violet-400/25 via-violet-500/15 to-transparent",
-      chip: "from-violet-500/25 to-violet-400/15",
+      description: "Kunjungan selama 7 hari terakhir",
       Icon: Eye,
+      badge: "7 hari",
     },
-  ] as const;
+  ]
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-      {cards.map(({ label, value, hint, accent, chip, Icon }) => (
-        <div
+    <section
+      aria-label="Dashboard statistics"
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+    >
+      {cards.map(({ label, value, description, Icon, badge }) => (
+        <Card
           key={label}
-          className={[
-            // card container (glassy hi-tech)
-            "group relative overflow-hidden rounded-2xl",
-            "border border-white/10 bg-[#0f1218]/70 backdrop-blur-xl",
-            "ring-1 ring-inset ring-white/5",
-            "shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_10px_35px_-20px_rgba(0,0,0,0.6)]",
-            "transition-transform duration-300 hover:-translate-y-[1px]",
-          ].join(" ")}
+          className="
+            group relative isolate overflow-hidden
+            rounded-xl border border-border/70
+            bg-card shadow-sm
+            transition-all duration-200
+            hover:-translate-y-0.5
+            hover:border-blue-500/30
+            hover:shadow-md
+          "
         >
-          {/* soft gradient accent sweep */}
+          {/* Subtle decorative accent */}
           <div
-            aria-hidden
-            className={`pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-br ${accent}`}
+            aria-hidden="true"
+            className="
+              pointer-events-none absolute -right-10 -top-10
+              -z-10 h-32 w-32 rounded-full
+              bg-blue-500/[0.04] blur-3xl
+              transition-colors duration-300
+              group-hover:bg-blue-500/[0.10]
+            "
           />
 
-          {/* subtle glow ring when hover */}
-          <div
-            aria-hidden
-            className="absolute -inset-px rounded-2xl ring-1 ring-transparent group-hover:ring-white/10 transition duration-300"
-          />
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              {label}
+            </CardTitle>
 
-          <div className="relative p-4 sm:p-5">
-            {/* header row: icon chip + label */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3 min-w-0">
-                <span
-                  className={[
-                    "inline-flex h-9 w-9 items-center justify-center shrink-0 rounded-xl",
-                    "border border-white/10",
-                    "bg-gradient-to-br",
-                    chip,
-                  ].join(" ")}
+            <div
+              className="
+                flex h-10 w-10 items-center justify-center
+                rounded-xl border border-blue-500/15
+                bg-blue-500/10 text-blue-600
+                transition-colors duration-200
+                group-hover:bg-blue-500/15
+                dark:text-blue-400
+              "
+            >
+              <Icon
+                className="h-[18px] w-[18px]"
+                strokeWidth={1.8}
+                aria-hidden="true"
+              />
+            </div>
+          </CardHeader>
+
+          <CardContent>
+            <div className="flex items-baseline gap-2">
+              <p className="text-3xl font-bold tracking-tight text-card-foreground tabular-nums">
+                {numberFormatter.format(value)}
+              </p>
+
+              <ArrowUpRight
+                className="
+                  h-4 w-4 text-blue-600
+                  opacity-0 transition-all duration-200
+                  group-hover:translate-x-0.5
+                  group-hover:-translate-y-0.5
+                  group-hover:opacity-100
+                  dark:text-blue-400
+                "
+                aria-hidden="true"
+              />
+            </div>
+
+            <div className="mt-2 flex min-h-6 flex-wrap items-center justify-between gap-2">
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {description}
+              </p>
+
+              {badge && (
+                <Badge
+                  variant="secondary"
+                  className="
+                    h-5 rounded-md border-0
+                    bg-blue-500/10 px-2
+                    text-[10px] font-medium
+                    text-blue-700
+                    dark:text-blue-400
+                  "
                 >
-                  <Icon size={16} className="text-zinc-200" />
-                </span>
-                <div className="text-sm text-zinc-400 truncate">{label}</div>
-              </div>
-
-              {/* live dot */}
-              <span className="h-1.5 w-1.5 rounded-full bg-white/40 group-hover:bg-white/60 transition shadow-[0_0_8px] shadow-white/40" />
+                  <Activity className="mr-1 h-3 w-3" />
+                  {badge}
+                </Badge>
+              )}
             </div>
 
-            {/* value */}
-            <div className="mt-3 flex items-baseline gap-2">
-              <div className="text-3xl font-semibold tracking-tight text-zinc-100">
-                {value}
-              </div>
+            <div className="mt-4 h-1 overflow-hidden rounded-full bg-muted">
+              <div
+                className="
+                  h-full w-1/3 rounded-full
+                  bg-blue-600/70
+                  transition-all duration-300
+                  group-hover:w-1/2
+                  dark:bg-blue-500
+                "
+              />
             </div>
-
-            {/* hint */}
-            <div className="mt-1 text-[11px] leading-5 text-zinc-500">
-              {hint}
-            </div>
-
-            {/* bottom hairline (gives device-like feel) */}
-            <div className="mt-4 h-px w-full bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       ))}
-    </div>
-  );
+    </section>
+  )
 }

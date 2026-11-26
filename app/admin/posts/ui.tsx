@@ -122,8 +122,8 @@ export default function Editor({
     const ne = e.nativeEvent;
     if (ne.inputType !== "insertFromPaste") return;
     e.preventDefault();
-    // @ts-ignore
-    const cd: DataTransfer | undefined = ne.dataTransfer;
+    // @ts-expect-error InputEvent.dataTransfer belum tersedia pada sebagian definisi TypeScript DOM
+const cd: DataTransfer | undefined = ne.dataTransfer;
     if (!cd) return;
     handlePastePayload(cd.getData("text/html"), cd.getData("text/plain"));
   }
@@ -431,7 +431,7 @@ function sanitize(input: string): string {
       el.removeAttribute("style");
       if (tag !== "code" && tag !== "pre") el.className = "";
     }
-    [...(node.childNodes as any)].forEach(walk);
+    Array.from(node.childNodes).forEach(walk);
   })(tpl.content);
 
   return tpl.innerHTML;
@@ -542,7 +542,10 @@ function convertMsoListsWithNesting(
 
   allPs.forEach((p) => {
     if (isListPara(p)) cur.push(p);
-    else if (cur.length) (groups.push(cur), (cur = []));
+    else if (cur.length) {
+  groups.push(cur);
+  cur = [];
+}
   });
   if (cur.length) groups.push(cur);
 

@@ -31,15 +31,28 @@ const MAX_RING_POINTS = 90;
    TYPES
 ========================================================= */
 
-type GeoJSONGeometry = {
-  type: string;
-  coordinates: any;
+type GeoJSONPosition = [number, number, ...number[]];
+
+type GeoJSONRing = GeoJSONPosition[];
+
+type GeoJSONPolygonGeometry = {
+  type: "Polygon";
+  coordinates: GeoJSONRing[];
 };
+
+type GeoJSONMultiPolygonGeometry = {
+  type: "MultiPolygon";
+  coordinates: GeoJSONRing[][];
+};
+
+type GeoJSONGeometry =
+  | GeoJSONPolygonGeometry
+  | GeoJSONMultiPolygonGeometry;
 
 type GeoJSONFeature = {
   type: "Feature";
   properties?: Record<string, unknown>;
-  geometry: GeoJSONGeometry;
+  geometry: GeoJSONGeometry | null;
 };
 
 type GeoJSONCollection = {
@@ -91,8 +104,8 @@ function latLngToVector3(
  * while drastically reducing geometry complexity.
  */
 function reduceRing(
-  ring: number[][],
-) {
+  ring: GeoJSONRing,
+): GeoJSONRing {
   if (
     !ring ||
     ring.length <= MAX_RING_POINTS
@@ -106,7 +119,7 @@ function reduceRing(
         MAX_RING_POINTS,
     );
 
-  const reduced: number[][] =
+  const reduced: GeoJSONPosition[] =
     [];
 
   for (
@@ -144,9 +157,9 @@ function buildWorldBoundaryGeometry(
   const positions: number[] =
     [];
 
-  const addRing = (
-    ring: number[][],
-  ) => {
+ const addRing = (
+  ring: GeoJSONRing,
+) => {
     const reduced =
       reduceRing(ring);
 

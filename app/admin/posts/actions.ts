@@ -1,3 +1,4 @@
+
 "use server";
 
 import { prisma } from "@/lib/prisma";
@@ -6,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
 import path from "path";
 
+// ========= Upload Image =========
 export async function uploadImage(formData: FormData) {
   const file = formData.get("file");
 
@@ -17,12 +19,10 @@ export async function uploadImage(formData: FormData) {
 
   const ext = path.extname(file.name) || ".jpg";
   const filename = `${Date.now()}-${randomUUID()}${ext}`;
-
   const filePath = `posts/${filename}`;
 
-  // Upload ke Supabase
   const { error } = await supabase.storage
-    .from("projects") // tetap pakai bucket yang sama
+    .from("projects")
     .upload(filePath, buffer, {
       contentType: file.type,
       upsert: true,
@@ -32,13 +32,15 @@ export async function uploadImage(formData: FormData) {
     throw new Error("Upload gagal: " + error.message);
   }
 
-  const { data } = supabase.storage.from("projects").getPublicUrl(filePath);
+  const { data } = supabase.storage
+    .from("projects")
+    .getPublicUrl(filePath);
 
   return { url: data.publicUrl };
 }
 
 // ========= Helpers =========
-function slugify(input: string) {
+function slugify(input: string): string {
   return input
     .toLowerCase()
     .trim()
@@ -47,76 +49,158 @@ function slugify(input: string) {
     .replace(/-+/g, "-");
 }
 
-function parseKeywords(input: string | null | undefined): string[] {
+function parseKeywords(
+  input: string | null | undefined,
+): string[] {
   if (!input) return [];
+
   return input
     .split(",")
-    .map((s) => s.trim())
+    .map((keyword) => keyword.trim())
     .filter(Boolean);
 }
 
-/** Cari authorId cadangan bila tidak dikirim */
-async function resolveAuthorId(explicitAuthorId?: string): Promise<string> {
-  if (explicitAuthorId) return explicitAuthorId;
-  const anyUser = await prisma.user.findFirst({ select: { id: true } });
+/**
+ * Memeriksa apakah error merupakan P2002
+ * yang disebabkan oleh unique constraint pada slug.
+ */
+function isSlugUniqueConstraintError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+
+  if (!("code" in error) || error.code !== "P2002") {
+    return false;
+  }
+
+  if (!("meta" in error) || typeof error.meta !== "object" || error.meta === null) {
+    return false;
+  }
+
+  if (!("target" in error.meta)) {
+    return false;
+  }
+
+  const target = error.meta.target;
+
+  if (Array.isArray(target)) {
+    return target.some(
+      (field) => typeof field === "string" && field.includes("slug"),
+    );
+  }
+
+  return typeof target === "string" && target.includes("slug");
+}
+
+/**
+ * Cari authorId cadangan bila tidak dikirim.
+ */
+async function resolveAuthorId(
+  explicitAuthorId?: string,
+): Promise<string> {
+  if (explicitAuthorId) {
+    return explicitAuthorId;
+  }
+
+  const anyUser = await prisma.user.findFirst({
+    select: { id: true },
+  });
+
   if (!anyUser) {
     throw new Error(
       "Author wajib diisi. Tidak ditemukan user mana pun di database. Buat minimal 1 user dulu atau kirimkan authorId saat upsertPost.",
     );
   }
+
   return anyUser.id;
 }
 
 /**
  * Pastikan slug unik.
- * - Basis: `base` (mis. "apa-itu-coding")
- * - Jika sudah ada dan bukan milik `excludeId`, tambahkan suffix angka: -2, -3, ...
+ *
+ * Jika slug sudah digunakan oleh post lain,
+ * tambahkan suffix angka: -2, -3, dan seterusnya.
  */
 async function ensureUniqueSlug(
   base: string,
   excludeId?: string,
 ): Promise<string> {
   const rawBase = slugify(base);
-  // Ambil semua slug yang diawali rawBase (untuk menghitung suffix berikutnya)
+
   const existing = await prisma.post.findMany({
     where: {
-      slug: { startsWith: rawBase },
-      ...(excludeId ? { NOT: { id: excludeId } } : {}),
+      slug: {
+        startsWith: rawBase,
+      },
+      ...(excludeId
+        ? {
+            NOT: {
+              id: excludeId,
+            },
+          }
+        : {}),
     },
-    select: { slug: true },
+    select: {
+      slug: true,
+    },
   });
 
-  if (existing.length === 0) return rawBase;
+  if (existing.length === 0) {
+    return rawBase;
+  }
 
-  // Kumpulkan suffix angka tertinggi
   let maxN = 1;
+
   for (const { slug } of existing) {
     if (slug === rawBase) {
       maxN = Math.max(maxN, 1);
     } else {
-      const m = slug.match(new RegExp(`^${rawBase}-(\\d+)$`));
-      if (m) {
-        const n = parseInt(m[1], 10);
-        if (!Number.isNaN(n)) maxN = Math.max(maxN, n);
+      const match = slug.match(
+        new RegExp(`^${rawBase}-(\\d+)$`),
+      );
+
+      if (match) {
+        const number = parseInt(match[1], 10);
+
+        if (!Number.isNaN(number)) {
+          maxN = Math.max(maxN, number);
+        }
       }
     }
   }
+
   return `${rawBase}-${maxN + 1}`;
 }
 
 // ========= Category Actions =========
 export async function createCategory(data: { name: string }) {
   const name = data.name?.trim();
-  if (!name) throw new Error("Nama kategori wajib diisi.");
-  const slug = await ensureUniqueSlug(name); // aman jika slug kategori juga unik
-  const cat = await prisma.category.create({ data: { name, slug } });
+
+  if (!name) {
+    throw new Error("Nama kategori wajib diisi.");
+  }
+
+  const slug = await ensureUniqueSlug(name);
+
+  const category = await prisma.category.create({
+    data: {
+      name,
+      slug,
+    },
+  });
+
   revalidatePath("/admin/posts");
-  return cat;
+
+  return category;
 }
 
 export async function deleteCategory(id: string) {
-  await prisma.category.delete({ where: { id } });
+  await prisma.category.delete({
+    where: { id },
+  });
+
   revalidatePath("/admin/posts");
+
   return { ok: true };
 }
 
@@ -129,7 +213,7 @@ type UpsertPostInput = {
   coverUrl?: string | null;
   metaTitle?: string;
   metaDescription?: string;
-  metaKeywords?: string; // comma separated
+  metaKeywords?: string;
   categoryIds?: string[];
   published?: boolean;
   publishedAt?: Date | null;
@@ -154,10 +238,15 @@ export async function upsertPost(input: UpsertPostInput) {
     authorId,
   } = input;
 
-  if (!title?.trim()) throw new Error("Judul wajib diisi.");
+  if (!title?.trim()) {
+    throw new Error("Judul wajib diisi.");
+  }
 
-  // hitung slug final yang unik (perhatikan UPDATE vs CREATE)
-  const requested = (slug?.trim() || slugify(title)).toLowerCase();
+  // Hitung slug final yang unik.
+  const requested = (
+    slug?.trim() || slugify(title)
+  ).toLowerCase();
+
   const finalSlug = await ensureUniqueSlug(requested, id);
 
   const baseData = {
@@ -169,10 +258,13 @@ export async function upsertPost(input: UpsertPostInput) {
     metaTitle: (metaTitle ?? "").trim() || title.trim(),
     metaDescription: (metaDescription ?? "").trim(),
     metaKeywords: parseKeywords(metaKeywords),
-    publishedAt: published ? (publishedAt ?? new Date()) : null,
+    publishedAt: published
+      ? (publishedAt ?? new Date())
+      : null,
   };
 
   let post;
+
   if (id) {
     // UPDATE
     post = await prisma.post.update({
@@ -181,37 +273,53 @@ export async function upsertPost(input: UpsertPostInput) {
         ...baseData,
         categories: {
           set: [],
-          connect: categoryIds.map((cid) => ({ id: cid })),
+          connect: categoryIds.map((categoryId) => ({
+            id: categoryId,
+          })),
         },
       },
-      include: { categories: true },
+      include: {
+        categories: true,
+      },
     });
   } else {
     // CREATE
     const finalAuthorId = await resolveAuthorId(authorId);
+
     try {
       post = await prisma.post.create({
         data: {
           ...baseData,
           authorId: finalAuthorId,
           categories: {
-            connect: categoryIds.map((cid) => ({ id: cid })),
+            connect: categoryIds.map((categoryId) => ({
+              id: categoryId,
+            })),
           },
         },
-        include: { categories: true },
+        include: {
+          categories: true,
+        },
       });
-    } catch (err: any) {
-      // Guard tambahan jika terjadi race condition (P2002)
-      if (err?.code === "P2002" && err?.meta?.target?.includes("slug")) {
+    } catch (err: unknown) {
+      // Retry hanya jika terjadi konflik unique constraint pada slug.
+      if (isSlugUniqueConstraintError(err)) {
         const retrySlug = await ensureUniqueSlug(finalSlug);
+
         post = await prisma.post.create({
           data: {
             ...baseData,
             slug: retrySlug,
             authorId: finalAuthorId,
-            categories: { connect: categoryIds.map((cid) => ({ id: cid })) },
+            categories: {
+              connect: categoryIds.map((categoryId) => ({
+                id: categoryId,
+              })),
+            },
           },
-          include: { categories: true },
+          include: {
+            categories: true,
+          },
         });
       } else {
         throw err;
@@ -221,11 +329,17 @@ export async function upsertPost(input: UpsertPostInput) {
 
   revalidatePath("/admin/posts");
   revalidatePath(`/blog/${post.slug}`);
+
   return post;
 }
 
+// ========= Delete Post =========
 export async function deletePost(id: string) {
-  await prisma.post.delete({ where: { id } });
+  await prisma.post.delete({
+    where: { id },
+  });
+
   revalidatePath("/admin/posts");
+
   return { ok: true };
 }

@@ -1,889 +1,1393 @@
 import { prisma } from "@/lib/prisma";
+
 import { notFound } from "next/navigation";
+
 import Image from "next/image";
+
 import Link from "next/link";
+
 import Script from "next/script";
+import ArticleContentRenderer from "@/components/blog/article-content-renderer";
 import type { Metadata } from "next";
+
+
 
 /* =================== Constants =================== */
 
+
+
 const SITE_URL =
+
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
+
   "https://fertechtive.vercel.app";
+
+
 
 /* =================== Utils =================== */
 
+
+
 function fmtDate(d?: string | Date | null) {
+
   if (!d) return "-";
 
+
+
   const date = typeof d === "string" ? new Date(d) : d;
+
+
 
   return date.toLocaleDateString("id-ID", {
+
     day: "2-digit",
+
     month: "long",
+
     year: "numeric",
+
   });
+
 }
 
+
+
 function toISO(d?: string | Date | null) {
+
   if (!d) return undefined;
+
+
 
   const date = typeof d === "string" ? new Date(d) : d;
 
+
+
   return date.toISOString();
+
 }
+
+
 
 function stripHtml(html: string) {
+
   return html.replace(/<[^>]*>/g, " ");
+
 }
+
+
 
 function readingTime(html: string) {
+
   const text = stripHtml(html);
+
   const words = text.trim().split(/\s+/).filter(Boolean).length;
 
+
+
   return Math.max(1, Math.ceil(words / 200));
+
 }
+
+
 
 function wordCount(html: string) {
+
   const text = stripHtml(html);
 
+
+
   return text.trim().split(/\s+/).filter(Boolean).length;
+
 }
+
+
 
 /* =================== SEO =================== */
 
+
+
 export async function generateMetadata({
+
   params,
+
 }: {
-  params: { slug: string };
+
+  params: Promise<{ slug: string }>;
+
 }): Promise<Metadata> {
+
+  const { slug } = await params;
+
   const post = await prisma.post.findUnique({
-    where: { slug: params.slug },
+
+    where: { slug },
+
     include: {
+
       author: true,
+
       categories: true,
+
     },
+
   });
 
+
+
   if (!post) {
+
     return {
+
       title: "Artikel tidak ditemukan | Fertechtive",
+
       description: "Artikel yang Anda cari tidak tersedia.",
+
       robots: {
+
         index: false,
+
         follow: false,
+
       },
+
     };
+
   }
 
+
+
   const title =
+
     post.metaTitle?.trim() ||
+
     post.title.trim();
 
+
+
   const description =
+
     post.metaDescription?.trim() ||
+
     post.excerpt?.trim() ||
+
     `Baca artikel ${post.title} di Fertechtive.`;
+
+
 
   const canonical = `${SITE_URL}/blog/${post.slug}`;
 
+
+
   const image = post.coverUrl
+
     ? post.coverUrl.startsWith("http")
+
       ? post.coverUrl
+
       : `${SITE_URL}${post.coverUrl}`
+
     : `${SITE_URL}/default-blog.jpg`;
 
+
+
   return {
+
     metadataBase: new URL(SITE_URL),
+
+
 
     title,
 
+
+
     description,
 
+
+
     alternates: {
+
       canonical,
+
     },
+
+
 
     robots: {
+
       index: true,
+
       follow: true,
+
     },
+
+
 
     openGraph: {
+
       type: "article",
+
       url: canonical,
+
       title,
+
       description,
+
       siteName: "Fertechtive",
+
       locale: "id_ID",
+
       images: [
+
         {
+
           url: image,
+
           width: 1200,
+
           height: 630,
+
           alt: title,
+
         },
+
       ],
+
     },
 
+
+
     twitter: {
+
       card: "summary_large_image",
+
       title,
+
       description,
+
       images: [image],
+
     },
+
   };
+
 }
+
+
 
 /* =========== Hi-Tech Code & Typography Theme =========== */
 
+
+
 const PRISM_INLINE_CSS = `
-:root{
-  --code-bg: rgba(10,15,21,.92);
+
+
+
+/* ================= MONOCHROME THEME ================= */
+
+
+
+:root {
+
+  --code-bg: #0a0a0a;
+
   --code-brd: rgba(255,255,255,.10);
-  --code-glow: 0 12px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.04);
+
+  --code-glow: 0 12px 40px rgba(0,0,0,.45);
+
   --code-radius: 16px;
-  --code-txt: #eaf1ff;
-  --code-muted: #8a90a6;
-  --code-kw: #7dd3fc;
-  --code-fn: #bca6ff;
-  --code-str: #f9a8d4;
-  --code-num: #fde68a;
+
+  --code-txt: #e5e5e5;
+
+  --code-muted: #737373;
+
+  --code-kw: #a3a3a3;
+
+  --code-fn: #d4d4d4;
+
+  --code-str: #a3a3a3;
+
+  --code-num: #d4d4d4;
+
 }
 
-/* Prism base */
 
-code[class*="language-"],
-pre[class*="language-"]{
-  color: var(--code-txt);
-  background: transparent;
-  text-shadow: none;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  direction: ltr;
-  white-space: pre;
-  word-break: normal;
-  line-height: 1.7;
-  tab-size: 2;
+
+/* Prism syntax colors */
+
+.token.comment,
+
+.token.prolog,
+
+.token.doctype,
+
+.token.cdata,
+
+.token.punctuation,
+
+.token.property,
+
+.token.tag,
+
+.token.constant,
+
+.token.symbol,
+
+.token.deleted,
+
+.token.boolean,
+
+.token.number,
+
+.token.selector,
+
+.token.attr-name,
+
+.token.string,
+
+.token.char,
+
+.token.builtin,
+
+.token.inserted,
+
+.token.operator,
+
+.token.entity,
+
+.token.url,
+
+.token.atrule,
+
+.token.keyword,
+
+.token.function,
+
+.token.class-name {
+
+  color: #a3a3a3 !important;
+
 }
 
-pre[class*="language-"]{
-  position: relative;
-  padding: 1rem 1.25rem;
-  margin: 1.25rem 0;
-  overflow: auto;
-  border-radius: var(--code-radius);
-  border: 1px solid var(--code-brd);
-  background: var(--code-bg);
-  box-shadow: var(--code-glow);
-  backdrop-filter: blur(6px);
+
+
+.token.comment,
+
+.token.prolog,
+
+.token.doctype,
+
+.token.cdata {
+
+  color: #737373 !important;
+
 }
 
-/* Soft-wrap */
 
-pre[data-wrap="on"] code,
-pre[data-wrap="on"]{
-  white-space: pre-wrap !important;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+
+.token.keyword,
+
+.token.function,
+
+.token.class-name {
+
+  color: #d4d4d4 !important;
+
 }
 
-/* Inline code */
 
-:not(pre) > code[class*="language-"]{
-  padding: .22em .45em;
-  border-radius: .5rem;
-  border: 1px solid var(--code-brd);
-  background: rgba(10,15,21,.78);
+
+/* Code toolbar */
+
+.pre-chip {
+
+  color: #d4d4d4 !important;
+
+  background: #171717 !important;
+
+  border-color: rgba(255,255,255,.12) !important;
+
 }
 
-/* Toolbar */
 
-.pre-toolbar{
-  position: absolute;
-  top: .55rem;
-  right: .55rem;
-  display: flex;
-  gap: .35rem;
-  z-index: 2;
+
+.pre-btn:hover {
+
+  background: #262626 !important;
+
 }
 
-.pre-chip{
-  font-size: 10px;
-  line-height: 1;
-  padding: .32rem .55rem;
-  border-radius: .5rem;
-  background: rgba(255,255,255,.06);
-  border: 1px solid rgba(255,255,255,.12);
-  color: #c8eaff;
-  user-select: none;
+
+
+/* Code background */
+
+pre[class*="language-"],
+
+:not(pre) > code[class*="language-"] {
+
+  background: #0a0a0a !important;
+
+  border-color: rgba(255,255,255,.10) !important;
+
 }
 
-.pre-btn{
-  cursor: pointer;
-}
 
-.pre-btn:hover{
-  background: rgba(255,255,255,.10);
-}
 
 /* Scrollbar */
 
-pre::-webkit-scrollbar{
-  height: 10px;
-  width: 10px;
+pre::-webkit-scrollbar-thumb {
+
+  background: #404040 !important;
+
 }
 
-pre::-webkit-scrollbar-track{
-  background: transparent;
+
+
+/* ================= CMS RICH CONTENT TYPOGRAPHY ================= */
+
+.rich {
+  color: #d4d4d4;
+  font-size: 16px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
 }
 
-pre::-webkit-scrollbar-thumb{
-  background: rgba(255,255,255,.12);
-  border-radius: 999px;
+.rich > *:first-child {
+  margin-top: 0;
 }
 
-/* Prism tokens */
-
-.token.comment,
-.token.prolog,
-.token.doctype,
-.token.cdata,
-.cm{
-  color: var(--code-muted);
-  font-style: italic;
+.rich h1,
+.rich h2,
+.rich h3,
+.rich h4,
+.rich h5,
+.rich h6 {
+  display: block;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: -0.025em;
+  scroll-margin-top: 110px;
 }
 
-.token.punctuation{
-  color: #a8b1ff;
+.rich h1 {
+  margin: 2.25rem 0 1rem !important;
+  font-size: clamp(1.8rem, 4vw, 2.5rem) !important;
 }
 
-.token.property,
-.token.tag,
-.token.constant,
-.token.symbol,
-.token.deleted{
-  color: #ff7aa2;
+.rich h2 {
+  margin: 2rem 0 0.85rem !important;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid rgba(255,255,255,.12);
+  font-size: clamp(1.45rem, 3vw, 1.9rem) !important;
 }
 
-.token.boolean,
-.token.number,
-.nu{
-  color: #fde68a;
+.rich h3 {
+  margin: 1.65rem 0 0.7rem !important;
+  font-size: clamp(1.2rem, 2.5vw, 1.45rem) !important;
 }
 
-.token.selector,
-.token.attr-name,
-.token.string,
-.token.char,
-.token.builtin,
-.token.inserted,
-.st{
-  color: #f9a8d4;
+.rich h4 {
+  margin: 1.4rem 0 0.6rem !important;
+  font-size: 1.1rem !important;
 }
 
-.token.operator,
-.token.entity,
-.token.url,
-.language-css .token.string,
-.style .token.string{
-  color: #9bd1ff;
+.rich h5,
+.rich h6 {
+  margin: 1.2rem 0 0.5rem !important;
+  font-size: 1rem !important;
 }
 
-.token.atrule,
-.token.keyword,
-.kw{
-  color: #7dd3fc;
+.rich p {
+  margin: 0 0 1rem !important;
+  color: #d4d4d4;
 }
 
-.token.function,
-.token.class-name,
-.fn{
-  color: #bca6ff;
+.rich strong,
+.rich b {
+  color: #ffffff;
+  font-weight: 650;
 }
 
-/* Typography */
-
-.rich h2{
-  font-size: 26px !important;
-  line-height: 1.35;
-  font-weight: 800;
-  margin: 18px 0 10px;
+.rich a {
+  color: #ffffff !important;
+  text-decoration: underline;
+  text-decoration-color: #737373;
+  text-underline-offset: 3px;
+  transition: color .2s ease;
 }
 
-.rich h3{
-  font-size: 20px !important;
-  line-height: 1.35;
-  font-weight: 750;
-  margin: 14px 0 8px;
+.rich a:hover {
+  color: #a3a3a3 !important;
 }
-
-@media (min-width: 640px){
-  .rich h2{
-    font-size: 28px !important;
-  }
-
-  .rich h3{
-    font-size: 22px !important;
-  }
-}
-
-@media (min-width: 1024px){
-  .rich h2{
-    font-size: 30px !important;
-  }
-
-  .rich h3{
-    font-size: 24px !important;
-  }
-}
-
-.rich p{
-  margin: 0 0 .85rem;
-}
-
-/* Lists */
 
 .rich ul,
-.rich ol{
-  margin: .6rem 0 .9rem;
-  padding-left: 1.6rem;
+.rich ol {
+  display: block;
+  margin: 1rem 0 1.25rem !important;
+  padding-left: 1.5rem !important;
 }
 
-.rich ul{
-  list-style: disc;
+.rich ul {
+  list-style: disc outside !important;
 }
 
-.rich ol{
-  list-style: decimal;
+.rich ol {
+  list-style: decimal outside !important;
 }
 
-.rich li > ul,
-.rich li > ol{
-  margin: .3rem 0;
-  padding-left: 1.3rem;
+.rich li {
+  display: list-item !important;
+  margin: .35rem 0;
+  padding-left: .2rem;
+  color: #d4d4d4;
 }
 
-.rich ol[type="a"]{
-  list-style: lower-alpha;
+.rich li::marker {
+  color: #737373;
 }
 
-.rich ol[type="A"]{
-  list-style: upper-alpha;
+.rich blockquote {
+  margin: 1.5rem 0 !important;
+  padding: .75rem 1rem !important;
+  border-left: 3px solid #737373 !important;
+  background: #111111;
+  color: #a3a3a3 !important;
 }
 
-.rich ol[type="i"]{
-  list-style: lower-roman;
+.rich hr {
+  margin: 2rem 0 !important;
+  border: 0;
+  border-top: 1px solid rgba(255,255,255,.14);
 }
 
-.rich ol[type="I"]{
-  list-style: upper-roman;
+.rich img,
+.rich video {
+  max-width: 100%;
+  height: auto;
+  border-radius: 1rem;
 }
 
-.rich ul ul{
-  list-style: circle;
+.rich figure {
+  margin: 1.5rem 0;
 }
 
-.rich ul ul ul{
-  list-style: square;
+.rich figcaption {
+  margin-top: .5rem;
+  color: #737373;
+  font-size: .875rem;
+  text-align: center;
 }
 
-.rich li{
-  display: list-item;
-  scroll-margin-top: 86px;
+.rich table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
 }
+
+.rich th,
+.rich td {
+  padding: .75rem 1rem;
+  border: 1px solid rgba(255,255,255,.14);
+  text-align: left;
+}
+
+.rich th {
+  background: #171717;
+  color: #ffffff;
+  font-weight: 650;
+}
+
+.rich td {
+  color: #d4d4d4;
+}
+
+.rich pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.rich code {
+  color: #e5e5e5;
+}
+
+@media (max-width: 640px) {
+  .rich {
+    font-size: 15px;
+    line-height: 1.8;
+  }
+
+  .rich h2 {
+    margin-top: 1.75rem !important;
+  }
+}
+
 ` as const;
+
+
 
 /* =========== Code Enhancement =========== */
 
-const CODE_ENHANCE_SCRIPT = `
-(function(){
 
-  function detectLangClass(el){
-    const cls = (el.className || "").split(/\\s+/);
 
-    for(const c of cls){
-      if(c.startsWith("language-")){
-        return c.replace("language-", "");
+const CODE_ENHANCE_SCRIPT = String.raw`
+(function () {
+  function detectLangClass(element) {
+    const classes = (element.className || "").split(/\s+/);
+
+    for (const className of classes) {
+      if (className.startsWith("language-")) {
+        return className.replace("language-", "");
       }
     }
 
     return "";
   }
 
-  function guess(txt){
-
-    if(/<\\/?[a-z]/i.test(txt)){
-      return "markup";
-    }
-
-    if(/\\b(fn\\s+[a-zA-Z_]+\\(|let\\s|println!\\(|::)\\b/.test(txt)){
-      return "rust";
-    }
-
-    if(/\\b(function|const|let|=>|console\\.log)\\b/.test(txt)){
-      return "javascript";
-    }
-
-    if(/\\b(def|import|self|print)\\b/.test(txt)){
-      return "python";
-    }
-
-    if(/\\b(public|class|new)\\b/.test(txt)){
-      return "java";
-    }
-
-    if(/\\b(#include|std::|printf)\\b/.test(txt)){
-      return "cpp";
-    }
-
-    if(/\\bSELECT\\b|\\bFROM\\b|\\bWHERE\\b/i.test(txt)){
-      return "sql";
-    }
-
-    if(/\\$\\w+\\s*=/.test(txt)){
-      return "bash";
-    }
-
+  function guessLanguage(text) {
+    if (/<\/?[a-z][\s\S]*>/i.test(text)) return "markup";
+    if (/\b(fn\s+[a-zA-Z_]+\s*\(|println!|::)\b/.test(text)) return "rust";
+    if (/\b(function|const|let|=>|console\.log)\b/.test(text)) return "javascript";
+    if (/\b(def|import|self|print)\b/.test(text)) return "python";
+    if (/\b(public|class|new)\b/.test(text)) return "java";
+    if (/\b(#include|std::|printf)\b/.test(text)) return "cpp";
+    if (/\bSELECT\b|\bFROM\b|\bWHERE\b/i.test(text)) return "sql";
+    if (/\$\w+\s*=/.test(text)) return "bash";
     return "text";
   }
 
-  function alreadyTokenized(html){
-    return /<span\\s+class="(kw|st|cm|fn|tg|at)"/.test(html);
+  function alreadyTokenized(html) {
+    return /<span\s+class="(kw|st|cm|fn|tg|at)"/.test(html);
   }
 
-  function enhanceOne(code){
-
+  function enhanceCodeBlock(code) {
     const pre = code.parentElement;
-
-    if(!pre || pre.dataset.enhanced){
-      return;
-    }
+    if (!pre || pre.dataset.enhanced === "1") return;
 
     pre.dataset.enhanced = "1";
-
-    /* Default: soft wrap */
     pre.setAttribute("data-wrap", "on");
 
-    /* Language badge */
-    const lang =
-      detectLangClass(code) ||
-      guess(code.textContent || "") ||
-      "text";
+    const language =
+      detectLangClass(code) || guessLanguage(code.textContent || "") || "text";
 
-    code.classList.add("language-" + lang);
+    code.classList.add("language-" + language);
 
-    /* Toolbar */
-    const bar = document.createElement("div");
-    bar.className = "pre-toolbar";
+    const toolbar = document.createElement("div");
+    toolbar.className = "pre-toolbar";
 
     const badge = document.createElement("span");
     badge.className = "pre-chip";
-    badge.textContent = (lang || "TEXT").toUpperCase();
+    badge.textContent = language.toUpperCase();
 
-    const wrapBtn = document.createElement("button");
-    wrapBtn.type = "button";
-    wrapBtn.className = "pre-chip pre-btn";
-    wrapBtn.textContent = "WRAP";
+    const wrapButton = document.createElement("button");
+    wrapButton.type = "button";
+    wrapButton.className = "pre-chip pre-btn";
+    wrapButton.textContent = "WRAP";
+    wrapButton.addEventListener("click", function () {
+      const isWrapped = pre.getAttribute("data-wrap") === "on";
+      pre.setAttribute("data-wrap", isWrapped ? "off" : "on");
+      wrapButton.textContent = isWrapped ? "NOWRAP" : "WRAP";
+    });
 
-    wrapBtn.onclick = () => {
-      const on = pre.getAttribute("data-wrap") === "on";
-
-      pre.setAttribute("data-wrap", on ? "off" : "on");
-      wrapBtn.textContent = on ? "NOWRAP" : "WRAP";
-    };
-
-    const copyBtn = document.createElement("button");
-    copyBtn.type = "button";
-    copyBtn.className = "pre-chip pre-btn";
-    copyBtn.textContent = "COPY";
-
-    copyBtn.onclick = async () => {
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.className = "pre-chip pre-btn";
+    copyButton.textContent = "COPY";
+    copyButton.addEventListener("click", async function () {
       try {
         await navigator.clipboard.writeText(code.textContent || "");
-
-        copyBtn.textContent = "COPIED";
-
-        setTimeout(() => {
-          copyBtn.textContent = "COPY";
-        }, 1200);
-
-      } catch (e) {
-        // Clipboard unavailable.
+        copyButton.textContent = "COPIED";
+      } catch {
+        copyButton.textContent = "FAILED";
       }
-    };
 
-    bar.append(badge, wrapBtn, copyBtn);
-    pre.insertBefore(bar, code);
+      window.setTimeout(function () {
+        copyButton.textContent = "COPY";
+      }, 1200);
+    });
 
-    /* Prism only when custom tokens are not present */
-    if(window.Prism && !alreadyTokenized(code.innerHTML)){
-      try{
-        Prism.highlightElement(code);
-      }catch(e){
-        // Ignore Prism errors.
+    toolbar.append(badge, wrapButton, copyButton);
+    pre.insertBefore(toolbar, code);
+
+    if (window.Prism && !alreadyTokenized(code.innerHTML)) {
+      try {
+        window.Prism.highlightElement(code);
+      } catch {
+        // Keep the code block readable if highlighting fails.
       }
     }
   }
 
-  function enhance(){
-    document
-      .querySelectorAll("pre > code")
-      .forEach(enhanceOne);
+  function enhanceAllCodeBlocks() {
+    document.querySelectorAll("pre > code").forEach(enhanceCodeBlock);
   }
 
-  if(document.readyState === "loading"){
-    document.addEventListener("DOMContentLoaded", enhance);
-  }else{
-    enhance();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", enhanceAllCodeBlocks, {
+      once: true
+    });
+  } else {
+    enhanceAllCodeBlocks();
   }
 
-  new MutationObserver(enhance).observe(
-    document.documentElement,
-    {
-      childList: true,
-      subtree: true
-    }
-  );
-
+  const observer = new MutationObserver(enhanceAllCodeBlocks);
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true
+  });
 })();
-` as const;
+`;
+
+
 
 /* =================== PAGE =================== */
 
+
+
 export default async function BlogDetailPage({
+
   params,
+
 }: {
-  params: { slug: string };
+
+  params: Promise<{ slug: string }>;
+
 }) {
+
+  const { slug } = await params;
+
   const post = await prisma.post.findUnique({
-    where: { slug: params.slug },
+
+    where: { slug },
+
     include: {
+
       author: true,
+
       categories: true,
+
     },
+
   });
 
+
+
   if (!post || !post.publishedAt) {
+
     return notFound();
+
   }
 
+
+
   const title =
+
     post.metaTitle?.trim() ||
+
     post.title.trim();
 
+
+
   const description =
+
     post.metaDescription?.trim() ||
+
     post.excerpt?.trim() ||
+
     `Baca artikel ${post.title} di Fertechtive.`;
 
+
+
   const readTime = readingTime(post.content);
+
   const isoDate = toISO(post.publishedAt);
+
   const year = new Date().getFullYear();
+
   const firstCategory = post.categories?.[0];
+
+
 
   const canonical = `${SITE_URL}/blog/${post.slug}`;
 
+
+
   const articleImage = post.coverUrl
+
     ? post.coverUrl.startsWith("http")
+
       ? post.coverUrl
+
       : `${SITE_URL}${post.coverUrl}`
+
     : `${SITE_URL}/default-blog.jpg`;
 
+
+
   const jsonLdArticle = {
+
   "@context": "https://schema.org",
+
   "@type": "Article",
+
   headline: title,
+
   description,
+
   datePublished: isoDate,
 
+
+
   author: post.author?.name
+
     ? {
+
         "@type": "Person",
+
         name: post.author.name,
+
         url: `${SITE_URL}/about`,
+
       }
+
     : undefined,
 
+
+
   mainEntityOfPage: canonical,
+
   image: [articleImage],
+
   articleSection: firstCategory?.name,
+
   inLanguage: "id-ID",
+
   wordCount: wordCount(post.content),
+
 };
 
+
+
   const jsonLdBreadcrumb = {
+
     "@context": "https://schema.org",
+
     "@type": "BreadcrumbList",
 
+
+
     itemListElement: [
+
       {
+
         "@type": "ListItem",
+
         position: 1,
+
         name: "Blog",
+
         item: `${SITE_URL}/blog`,
+
       },
+
+
 
       ...(firstCategory
+
         ? [
+
             {
+
               "@type": "ListItem",
+
               position: 2,
+
               name: firstCategory.name,
+
               item: `${SITE_URL}/blog?cat=${encodeURIComponent(
+
                 firstCategory.slug
+
               )}`,
+
             },
+
           ]
+
         : []),
 
+
+
       {
+
         "@type": "ListItem",
+
         position: firstCategory ? 3 : 2,
+
         name: post.title,
+
         item: canonical,
+
       },
+
     ],
+
   };
 
+
+
   return (
-    <main className="relative isolate min-h-screen bg-[#05060A] text-white overflow-hidden">
+
+    <main className="relative isolate min-h-screen bg-black text-white overflow-hidden">
+
+
 
       {/* Background */}
+
       <div
+
         aria-hidden
+
         className="pointer-events-none absolute inset-0 -z-10"
+
       >
-        <div className="absolute inset-0 bg-[radial-gradient(1200px_600px_at_12%_-5%,rgba(56,189,248,0.12),transparent_60%),radial-gradient(1200px_600px_at_90%_10%,rgba(139,92,246,0.12),transparent_60%)]" />
+
+       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.045),transparent_65%)]" />
 
         <div
+
           className="absolute inset-0 opacity-[0.05]"
+
           style={{
+
             backgroundImage:
+
               "linear-gradient(to right, rgba(255,255,255,.26) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.26) 1px, transparent 1px)",
+
             backgroundSize: "56px 56px",
+
           }}
+
         />
+
       </div>
 
+
+
       {/* Content Container */}
+
       <article
+
         itemScope
+
         itemType="https://schema.org/Article"
+
         className="relative mx-auto max-w-[1200px] px-5 sm:px-8 lg:px-14 pt-36 sm:pt-44 md:pt-52 pb-28 sm:pb-36 md:pb-48"
+
       >
 
+
+
         {/* Breadcrumb */}
+
         <nav
+
           className="mb-8 sm:mb-10 text-[13px] sm:text-sm text-white/60 flex flex-wrap gap-1 items-center"
+
           aria-label="Breadcrumb"
+
         >
+
           <Link
+
             href="/blog"
-            className="hover:text-cyan-400 transition"
+
+           className="hover:text-white transition-colors"
+
           >
+
             Blog
+
           </Link>
+
+
 
           <span aria-hidden>/</span>
 
+
+
           {firstCategory ? (
+
             <>
+
               <Link
+
                 href={`/blog?cat=${encodeURIComponent(
+
                   firstCategory.slug
+
                 )}`}
-                className="hover:text-cyan-400 transition"
+
+                className="hover:text-white transition-colors"
+
               >
+
                 {firstCategory.name}
+
               </Link>
 
+
+
               <span aria-hidden>/</span>
+
             </>
+
           ) : null}
+
+
 
           <span
+
             className="text-white/80 line-clamp-1"
+
             itemProp="headline"
+
           >
+
             {post.title}
+
           </span>
+
         </nav>
 
+
+
         {/* Hero Image */}
+
         {post.coverUrl ? (
+
           <div className="relative aspect-[16/9] w-full mb-8 sm:mb-12 rounded-[28px] sm:rounded-[32px] md:rounded-[36px] overflow-hidden border border-white/10 bg-[#0B0F15]">
 
+
+
             <Image
+
               src={post.coverUrl}
+
               alt={post.title}
+
               fill
+
               priority
+
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 90vw, 1200px"
+
               className="object-cover object-center will-change-transform"
+
             />
 
+
+
             <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent" />
+
           </div>
+
         ) : null}
 
+
+
         {/* Header */}
+
         <header className="mb-8 sm:mb-10 md:mb-12">
 
-          <h1 className="text-[32px] sm:text-[44px] md:text-[56px] lg:text-[64px] font-bold leading-[1.08] mb-3 sm:mb-4 bg-gradient-to-r from-white via-cyan-200 to-blue-400 bg-clip-text text-transparent">
+
+
+          <h1 className="text-[32px] sm:text-[44px] md:text-[56px] lg:text-[64px] font-bold leading-[1.08] mb-3 sm:mb-4 text-white">
+
             {post.title}
+
           </h1>
 
+
+
           {post.excerpt ? (
+
             <p
+
               className="text-white/75 text-base sm:text-lg md:text-xl mb-4 sm:mb-5 max-w-3xl"
+
               itemProp="description"
+
             >
+
               {post.excerpt}
+
             </p>
+
           ) : null}
+
+
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm text-white/60">
 
+
+
             {post.author?.name ? (
+
               <span>
+
                 Oleh{" "}
+
                 <span
+
                   className="text-white/80"
+
                   itemProp="author"
+
                 >
+
                   {post.author.name}
+
                 </span>
+
               </span>
+
             ) : null}
 
+
+
             <span aria-hidden>•</span>
+
+
 
             <time
+
               dateTime={isoDate}
+
               itemProp="datePublished"
+
             >
+
               {fmtDate(post.publishedAt)}
+
             </time>
+
+
 
             <span aria-hidden>•</span>
 
+
+
             <span>{readTime} menit baca</span>
+
           </div>
+
         </header>
 
+
+
         {/* Content */}
-        <section
-          className="
-            rich
-            prose prose-invert max-w-none
-            prose-headings:font-semibold prose-headings:text-white
-            prose-p:text-[16px] sm:prose-p:text-[17px] prose-p:text-white/85
-            prose-a:text-cyan-400 hover:prose-a:text-cyan-300
-            prose-li:marker:text-white/40
-            prose-img:rounded-2xl prose-img:border prose-img:border-white/10 prose-img:shadow-lg
-            prose-pre:m-0 prose-pre:rounded-xl prose-code:text-[85%]
-            leading-relaxed
-          "
-          itemProp="articleBody"
-          dangerouslySetInnerHTML={{
-            __html: post.content,
-          }}
-        />
+
+       <section
+  className="rich"
+  itemProp="articleBody"
+>
+  <ArticleContentRenderer content={post.content} />
+</section>
+
+
 
         {/* Footer */}
+
         <footer className="mt-16 sm:mt-20 md:mt-24 pt-8 sm:pt-10 border-t border-white/10 text-white/60 text-xs sm:text-sm">
 
+
+
           {post.categories?.length ? (
+
             <div className="mb-4 flex flex-wrap gap-2">
 
+
+
               {post.categories.map((cat) => (
+
                 <Link
+
                   key={cat.id}
+
                   href={`/blog?cat=${encodeURIComponent(cat.slug)}`}
+
                   className="px-3 py-1 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-xs sm:text-sm text-white/80 transition"
+
                 >
+
                   #{cat.name}
+
                 </Link>
+
               ))}
 
+
+
             </div>
+
           ) : null}
+
+
 
           <p className="flex flex-wrap gap-2">
 
+
+
             <span>Bagian dari seri</span>
 
+
+
             <Link
+
               href="/blog"
-              className="text-cyan-400 hover:text-cyan-300 transition"
+
+              className="text-white hover:text-neutral-400 transition-colors"
+
             >
+
               Catatan
+
             </Link>
 
+
+
             <span>• © {year}.</span>
+
           </p>
+
         </footer>
+
       </article>
 
+
+
       {/* Inline CSS untuk Prism & Typography */}
+
       <style
+
         dangerouslySetInnerHTML={{
+
           __html: PRISM_INLINE_CSS,
+
         }}
+
       />
+
+
 
       {/* Prism Core */}
+
       <Script
+
         src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"
+
         strategy="afterInteractive"
+
       />
+
+
 
       {/* Prism Autoloader */}
-      <Script
-        src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"
-        strategy="afterInteractive"
-      />
 
       <Script
-        id="prism-autoloader-path"
+
+        src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"
+
         strategy="afterInteractive"
+
+      />
+
+
+
+      <Script
+
+        id="prism-autoloader-path"
+
+        strategy="afterInteractive"
+
       >
+
         {`
+
           if(
+
             window.Prism &&
+
             Prism.plugins &&
+
             Prism.plugins.autoloader
+
           ){
+
             Prism.plugins.autoloader.languages_path =
+
               'https://cdn.jsdelivr.net/npm/prismjs@1/components/';
+
           }
+
         `}
+
       </Script>
+
+
 
       {/* Code Enhancement Tools */}
+
       <Script
+
         id="code-enhance-tools"
+
         strategy="afterInteractive"
+
       >
+
         {CODE_ENHANCE_SCRIPT}
+
       </Script>
 
+
+
       {/* Article Structured Data */}
+
       <script
+
         type="application/ld+json"
+
         dangerouslySetInnerHTML={{
+
           __html: JSON.stringify(jsonLdArticle),
+
         }}
+
       />
+
+
 
       {/* Breadcrumb Structured Data */}
+
       <script
+
         type="application/ld+json"
+
         dangerouslySetInnerHTML={{
+
           __html: JSON.stringify(jsonLdBreadcrumb),
+
         }}
+
       />
 
+
+
     </main>
+
   );
+
 }

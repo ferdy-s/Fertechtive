@@ -1,396 +1,583 @@
-import { prisma } from "@/lib/prisma";
+
+import { prisma } from "@/lib/prisma"
 import {
   createCategory,
   deleteCategory,
   deletePost,
   upsertPost,
   uploadImage,
-} from "./actions";
-import Editor from "./ui";
-import { cookies } from "next/headers";
-import type { Prisma } from "@prisma/client";
-import SearchBar from "./SearchBar";
+} from "./actions"
+import Editor from "./ui"
+import { cookies } from "next/headers"
+import type { Prisma } from "@prisma/client"
+import type { ReactNode } from "react"
+import Link from "next/link"
 
-/* ===== Types ===== */
-type PostWithRels = any;
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Badge } from "@/components/ui/badge"
+import { Separator } from "@/components/ui/separator"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet"
 
-/* ===== Utils ===== */
-function fmtDate(d?: string | Date | null) {
-  if (!d) return "-";
-  const date = typeof d === "string" ? new Date(d) : d;
+import {
+  FileText,
+  Plus,
+  Search,
+  Trash2,
+  Pencil,
+  CalendarDays,
+  Eye,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react"
+
+/* =====================================================
+   CONFIGURATION
+===================================================== */
+
+const PAGE_SIZE = 10
+
+/* =====================================================
+   TYPES
+===================================================== */
+
+type PostWithRels = Prisma.PostGetPayload<{
+  include: {
+    categories: true
+    author: true
+  }
+}>
+
+type CategoryOption = {
+  id: string
+  name: string
+}
+
+type AdminPostsPageProps = {
+  searchParams?: Promise<
+    Record<string, string | string[] | undefined>
+  >
+}
+
+/* =====================================================
+   HELPERS
+===================================================== */
+
+function formatDate(value?: string | Date | null) {
+  if (!value) return "-"
+
+  const date = typeof value === "string" ? new Date(value) : value
+
+  if (Number.isNaN(date.getTime())) return "-"
+
   return date.toLocaleDateString("id-ID", {
     day: "2-digit",
     month: "long",
     year: "numeric",
-  });
+  })
 }
-function toISO(d?: string | Date | null) {
-  if (!d) return undefined;
-  const date = typeof d === "string" ? new Date(d) : d;
-  return date.toISOString();
+
+function toISO(value?: string | Date | null) {
+  if (!value) return undefined
+
+  const date = typeof value === "string" ? new Date(value) : value
+
+  if (Number.isNaN(date.getTime())) return undefined
+
+  return date.toISOString()
 }
+
+function formatMetaKeywords(value: unknown): string {
+  if (typeof value === "string") return value
+
+  if (Array.isArray(value)) {
+    return value.map(String).join(", ")
+  }
+
+  return ""
+}
+
+/* =====================================================
+   PAGE
+===================================================== */
 
 export default async function AdminPostsPage({
   searchParams,
-}: {
-  searchParams?: Record<string, string | string[] | undefined>;
-}) {
-  void cookies();
+}: AdminPostsPageProps) {
+  await cookies()
 
-  const q =
-    (Array.isArray(searchParams?.q) ? searchParams?.q[0] : searchParams?.q) ??
-    "";
+  const params = (await searchParams) ?? {}
+  const getParam = (value: string | string[] | undefined) =>
+    Array.isArray(value) ? value[0] ?? "" : value ?? ""
 
-  const where = q
-    ? {
-        OR: [
-          { title: { contains: q, mode: "insensitive" } },
-          { excerpt: { contains: q, mode: "insensitive" } },
-          { metaDescription: { contains: q, mode: "insensitive" } },
-        ],
-      }
-    : {};
+  const q = getParam(params.q).trim()
+  const status = getParam(params.status) || "all"
+  const categoryId = getParam(params.category)
+  const parsedPage = Number(getParam(params.page) || "1")
+  const requestedPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1
 
-  const [posts, categories, totalCount] = await Promise.all([
-    prisma.post
-      .findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        include: { categories: true, author: true },
-      })
-      .catch((error: unknown) => {
-        console.error("posts error:", error);
-        return [];
-      }),
+  const where: Prisma.PostWhereInput = {
+    ...(q
+      ? {
+          OR: [
+            { title: { contains: q, mode: "insensitive" } },
+            { excerpt: { contains: q, mode: "insensitive" } },
+            { metaDescription: { contains: q, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+    ...(status === "published"
+      ? { publishedAt: { not: null } }
+      : status === "draft"
+        ? { publishedAt: null }
+        : {}),
+    ...(categoryId ? { categories: { some: { id: categoryId } } } : {}),
+  }
 
-    prisma.category
-      .findMany({
-        orderBy: { name: "asc" },
-      })
-      .catch((e: any) => {
-        console.error("categories error:", e);
-        return [];
-      }),
+  const [categories, totalCount, filteredCount] = await Promise.all([
+    prisma.category.findMany({ orderBy: { name: "asc" } }),
+    prisma.post.count(),
+    prisma.post.count({ where }),
+  ])
+  const totalPages = Math.max(1, Math.ceil(filteredCount / PAGE_SIZE))
+  const currentPage = Math.min(requestedPage, totalPages)
 
-    prisma.post.count().catch((error: unknown) => {
-      console.error("count error:", error);
-      return 0;
-    }),
-  ]);
+  const paginatedPosts = await prisma.post.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    skip: (currentPage - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
+    include: { categories: true, author: true },
+  })
 
-  const publishedCount = posts.filter((p: any) => p.publishedAt).length;
+  const categoryOptions: CategoryOption[] = categories.map((category) => ({
+    id: category.id,
+    name: category.name,
+  }))
+
+  const startItem = filteredCount === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1
+  const endItem = Math.min(currentPage * PAGE_SIZE, filteredCount)
 
   return (
-    <main className="relative mx-auto max-w-6xl w-full px-5 sm:px-6 py-10 text-white overflow-x-hidden">
-      {/* Background */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute inset-0 bg-[radial-gradient(60%_40%_at_50%_-10%,rgba(120,119,198,.25),transparent_60%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(255,255,255,.04),transparent_35%)]" />
-      </div>
-
-      {/* ===== Header ===== */}
-      <header className="mb-8">
-        <div className="rounded-3xl border border-white/10 bg-white/5 backdrop-blur-sm p-6 md:p-7 shadow-[0_10px_30px_-15px_rgba(0,0,0,.6)]">
-          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">
-            Blog CMS
-          </h1>
-          <p className="mt-2 text-sm md:text-base text-white/70">
-            Kelola posting, kategori, SEO & media. Pencarian instan via judul
-            dan deskripsi.
+    <main className="mx-auto w-full min-w-0 max-w-[1600px] space-y-6">
+      {/* PAGE HEADER */}
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight">Blog & Articles</h1>
+          <p className="text-sm text-muted-foreground">
+            Kelola artikel, kategori, publikasi, dan optimasi SEO website.
           </p>
-
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Stat label="Total Post (semua)" value={totalCount} />
-            <Stat label="Ditampilkan (hasil)" value={posts.length} />
-            <Stat label="Dipublish (hasil)" value={publishedCount} />
-          </div>
         </div>
-      </header>
-
-      {/* ===== Post Baru: panel penuh (full width) ===== */}
-      <section className="mb-4">
-        <NewPostPanel
-          categories={categories.map((c: any) => ({ id: c.id, name: c.name }))}
-        />
+        <NewPostPanel categories={categoryOptions} />
       </section>
 
-      {/* ===== Bar Bawah: Search (1/2) + Tambah Kategori (1/2) ===== */}
-      <section
-        aria-label="Pencarian & tambah kategori"
-        className="mb-8 rounded-3xl border border-white/10 bg-white/5 backdrop-blur-sm p-4 md:p-5 shadow-[0_10px_30px_-20px_rgba(0,0,0,.7)]"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
-          <div className="min-w-0">
-            <SearchBar initialQuery={q} />
-          </div>
-          <div className="min-w-0">
-            <NewCategoryForm />
-          </div>
-        </div>
+      {/* SUMMARY */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <SummaryCard label="Total Artikel" value={totalCount} description="Seluruh artikel tersimpan" />
+        <SummaryCard label="Current Page" value={`${currentPage} / ${totalPages}`} description={`${paginatedPosts.length} artikel ditampilkan`} />
+        <SummaryCard label="Page Size" value={PAGE_SIZE} description="Jumlah data per halaman" />
       </section>
 
-      {/* ===== Posts ===== */}
-      <section
-        aria-label="Daftar posting"
-        className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-sm overflow-hidden"
-      >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3 text-sm text-white/80">
-          <span>
-            {q ? (
-              <>
-                Hasil untuk{" "}
-                <span className="font-medium text-white">“{q}”</span>
-              </>
-            ) : (
-              <>Daftar Post (urut terbaru)</>
-            )}
-          </span>
-          <span className="text-white/60">
-            {publishedCount} / {posts.length} dipublish
-          </span>
-        </div>
+      {/* POSTS */}
+      <section className="min-w-0 overflow-hidden rounded-xl border bg-card">
+        <div className="space-y-4 border-b p-4">
+          <div>
+            <h2 className="font-semibold">All Articles</h2>
+            <p className="text-sm text-muted-foreground">
+              Cari, filter, dan kelola artikel website.
+            </p>
+          </div>
 
-        <ul className="divide-y divide-white/10">
-          {posts.map((p: PostWithRels) => (
-            <li key={p.id} className="px-3 sm:px-4 py-4">
-              <div className="rounded-2xl bg-white/[0.03] ring-1 ring-inset ring-white/10 px-4 py-4 hover:bg-white/[0.05] transition">
-                <PostRow
-                  post={p}
-                  categories={categories.map((c: any) => ({
-                    id: c.id,
-                    name: c.name,
-                  }))}
-                />
-              </div>
-            </li>
-          ))}
+          <form action="/admin/posts" method="GET" className="flex flex-col gap-2 lg:flex-row">
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                name="q"
+                defaultValue={q}
+                placeholder="Search title, excerpt, SEO description..."
+                className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none transition focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            <select name="category" defaultValue={categoryId} className="h-10 rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring">
+              <option value="">All Categories</option>
+              {categoryOptions.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select>
+            <select name="status" defaultValue={status} className="h-10 rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring">
+              <option value="all">All Status</option>
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+            </select>
+            <Button type="submit" className="h-10">Apply Filters</Button>
+            <Button asChild type="button" variant="outline" className="h-10">
+              <Link href="/admin/posts">Reset</Link>
+            </Button>
+          </form>
 
-          {posts.length === 0 && (
-            <li className="px-5 py-12 text-center text-sm text-white/60">
-              {q
-                ? "Tidak ada hasil yang cocok."
-                : "Belum ada konten. Buat post baru untuk memulai."}
-            </li>
+          <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-medium">Manage Categories</p>
+              <p className="text-xs text-muted-foreground">Tambah kategori artikel baru.</p>
+            </div>
+            <div className="w-full sm:max-w-md"><NewCategoryForm /></div>
+          </div>
+          {categories.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {categories.map((category) => (
+                <form key={category.id} action={async () => { "use server"; await deleteCategory(category.id) }}>
+                  <div className="flex items-center gap-1 rounded-md border bg-muted/30 py-1 pl-2.5 pr-1">
+                    <span className="text-xs font-medium">{category.name}</span>
+                    <button type="submit" title={`Hapus kategori ${category.name}`} aria-label={`Hapus kategori ${category.name}`} className="rounded p-1 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive">
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                </form>
+              ))}
+            </div>
           )}
-        </ul>
-      </section>
+        </div>
 
-      {/* ===== Categories ===== */}
-      <section className="mt-10">
-        <h2 className="text-xl md:text-2xl font-semibold mb-3">Kategori</h2>
+        {/* DESKTOP TABLE */}
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-left text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3 font-medium">Article</th>
+                <th className="px-4 py-3 font-medium">Category</th>
+                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Author / Date</th>
+                <th className="px-4 py-3 text-right font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {paginatedPosts.map((post) => {
+                const isPublished = Boolean(post.publishedAt)
+                return (
+                  <tr key={post.id} className="transition hover:bg-muted/30">
+                    <td className="max-w-[420px] px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{post.title}</p>
+                        <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{post.excerpt || post.metaDescription || "Belum ada ringkasan artikel."}</p>
+                        <p className="mt-1 truncate text-xs text-muted-foreground">/blog/{post.slug}</p>
+                      </div>
+                    </td>
+                    <td className="max-w-[190px] px-4 py-3">
+                      <div className="flex flex-wrap gap-1">
+                        {post.categories.length ? post.categories.slice(0, 2).map((category) => <Badge key={category.id} variant="secondary" className="font-normal">{category.name}</Badge>) : <span className="text-xs text-muted-foreground">Uncategorized</span>}
+                        {post.categories.length > 2 && <Badge variant="outline">+{post.categories.length - 2}</Badge>}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={isPublished ? "rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400" : "rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-400"}>{isPublished ? "Published" : "Draft"}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="text-sm">{post.author?.name ?? "Admin"}</p>
+                      <p className="text-xs text-muted-foreground">{formatDate(post.publishedAt ?? post.createdAt)}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-2">
+                        {post.slug && <a href={`/blog/${post.slug}`} target="_blank" rel="noreferrer" title="View article" className="inline-flex h-8 w-8 items-center justify-center rounded-md border hover:bg-muted"><Eye className="h-4 w-4" /></a>}
+                        <EditPostDialog post={post} categories={categoryOptions} />
+                        <form action={async () => { "use server"; await deletePost(post.id) }}>
+                          <Button type="submit" variant="outline" size="sm" className="h-8 border-destructive/30 px-3 text-xs text-destructive hover:bg-destructive/10"><Trash2 className="mr-1.5 h-3.5 w-3.5" />Delete</Button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+              {paginatedPosts.length === 0 && <tr><td colSpan={5} className="px-4 py-14 text-center"><FileText className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><p className="font-medium">No articles found</p><p className="mt-1 text-sm text-muted-foreground">Coba ubah pencarian atau filter.</p></td></tr>}
+            </tbody>
+          </table>
+        </div>
 
-        <div className="rounded-3xl border border-white/10 bg-white/5 backdrop-blur-sm p-4">
-          <div className="flex flex-wrap gap-2">
-            {categories.map((c: any) => (
-              <form
-                key={c.id}
-                action={async () => {
-                  "use server";
-                  await deleteCategory(c.id);
-                }}
-                className="inline-flex"
-              >
-                <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1.5 text-sm">
-                  {c.name}
-                  <button
-                    type="submit"
-                    className="rounded-md px-1.5 py-0.5 text-white/70 ring-1 ring-inset ring-white/10 hover:text-white hover:bg-white/10 transition"
-                    title={`Hapus kategori ${c.name}`}
-                    aria-label={`Hapus kategori ${c.name}`}
-                  >
-                    ×
-                  </button>
-                </span>
-              </form>
-            ))}
+        {/* MOBILE */}
+        <div className="divide-y md:hidden">
+          {paginatedPosts.map((post) => <PostRow key={post.id} post={post} categories={categoryOptions} />)}
+          {paginatedPosts.length === 0 && <div className="p-10 text-center text-sm text-muted-foreground">No articles found.</div>}
+        </div>
 
-            {categories.length === 0 && (
-              <span className="text-sm text-white/60">Belum ada kategori.</span>
-            )}
+        {/* PAGINATION */}
+        <div className="flex flex-col gap-3 border-t p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-muted-foreground">Showing {startItem}–{endItem} of {filteredCount} articles</p>
+          <div className="flex items-center justify-between gap-2 sm:justify-end">
+            <Link href={getPostsPageUrl(Math.max(1, currentPage - 1), q, status, categoryId)} aria-disabled={currentPage <= 1} className={`inline-flex h-9 items-center gap-1 rounded-md border px-3 text-sm ${currentPage <= 1 ? "pointer-events-none opacity-40" : "hover:bg-muted"}`}><ChevronLeft className="h-4 w-4" />Previous</Link>
+            <span className="text-sm tabular-nums">{currentPage} / {totalPages}</span>
+            <Link href={getPostsPageUrl(Math.min(totalPages, currentPage + 1), q, status, categoryId)} aria-disabled={currentPage >= totalPages} className={`inline-flex h-9 items-center gap-1 rounded-md border px-3 text-sm ${currentPage >= totalPages ? "pointer-events-none opacity-40" : "hover:bg-muted"}`}>Next<ChevronRight className="h-4 w-4" /></Link>
           </div>
         </div>
       </section>
     </main>
-  );
+  )
 }
 
-/* ===== Bits ===== */
-function Stat({ label, value }: { label: string; value: number | string }) {
+function getPostsPageUrl(page: number, q: string, status: string, category: string) {
+  const params = new URLSearchParams()
+  params.set("page", String(page))
+  if (q) params.set("q", q)
+  if (status !== "all") params.set("status", status)
+  if (category) params.set("category", category)
+  return `/admin/posts?${params.toString()}`
+}
+
+function SummaryCard({ label, value, description }: { label: string; value: string | number; description: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.06)]">
-      <div className="text-xs uppercase tracking-wide text-white/60">
-        {label}
-      </div>
-      <div className="mt-1.5 text-2xl font-semibold">{value}</div>
+    <div className="rounded-xl border bg-card p-4">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">{typeof value === "number" ? value.toLocaleString("id-ID") : value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{description}</p>
     </div>
-  );
+  )
 }
 
-/* ===== New Category ===== */
+/* =====================================================
+   NEW CATEGORY FORM
+===================================================== */
+
 function NewCategoryForm() {
   return (
     <form
       action={async (formData: FormData) => {
-        "use server";
-        const name = String(formData.get("name") || "").trim();
-        if (!name) return;
-        await createCategory({ name });
+        "use server"
+
+        const name = String(formData.get("name") || "").trim()
+
+        if (!name) return
+
+        await createCategory({ name })
       }}
-      className="flex w-full items-center gap-2"
-      aria-label="Tambah kategori"
+      className="flex min-w-0 flex-col gap-2 sm:flex-row"
     >
-      <input
+      <Input
         name="name"
-        placeholder="Tambah kategori…"
-        className="h-10 w-full rounded-xl bg-white/10 px-3 text-sm outline-none placeholder-white/45 ring-1 ring-inset ring-white/10 focus:ring-2 focus:ring-white/30"
+        placeholder="Contoh: Ruang Karya"
         aria-label="Nama kategori"
+        required
+        maxLength={80}
+        className="min-w-0"
       />
-      <button
-        type="submit"
-        className="h-10 shrink-0 rounded-xl bg-white/15 px-3 text-sm ring-1 ring-inset ring-white/10 transition hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/30"
-      >
+
+      <Button type="submit" className="w-full shrink-0 sm:w-auto">
+        <Plus className="mr-2 h-4 w-4" />
         Tambah
-      </button>
+      </Button>
     </form>
-  );
+  )
 }
 
-/* ===== Post Baru Panel (full width) ===== */
+/* =====================================================
+   NEW POST DRAWER
+===================================================== */
+
 function NewPostPanel({
   categories,
 }: {
-  categories: { id: string; name: string }[];
+  categories: CategoryOption[]
 }) {
   return (
-    <div className="rounded-3xl border border-white/10 bg-white/5 backdrop-blur-sm overflow-hidden">
-      <details className="group">
-        <summary className="w-full list-none cursor-pointer select-none px-5 py-4 text-sm md:text-base font-medium text-white/90 flex items-center justify-between hover:bg-white/[0.06] transition">
-          <span>+ Post Baru</span>
-          <span className="text-white/50 group-open:rotate-180 transition">
-            ▾
-          </span>
-        </summary>
-        <div className="border-t border-white/10 p-5">
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button type="button" className="w-full shrink-0 sm:w-auto">
+          <Plus className="mr-2 h-4 w-4" />
+          Buat Artikel
+        </Button>
+      </SheetTrigger>
+
+      <SheetContent
+        side="right"
+        className="flex h-full w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+      >
+        <SheetHeader className="border-b px-5 py-5 text-left sm:px-6">
+          <SheetTitle>Buat Artikel Baru</SheetTitle>
+
+          <SheetDescription>
+            Isi informasi, konten, kategori, dan metadata SEO artikel.
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-6">
           <PostForm categories={categories} />
         </div>
-      </details>
-    </div>
-  );
+      </SheetContent>
+    </Sheet>
+  )
 }
 
-/* ===== Row ===== */
+/* =====================================================
+   POST ROW
+===================================================== */
+
 function PostRow({
   post,
   categories,
 }: {
-  post: PostWithRels;
-  categories: { id: string; name: string }[];
+  post: PostWithRels
+  categories: CategoryOption[]
 }) {
-  const iso = toISO(post.publishedAt);
-  const pubLabel = post.publishedAt ? fmtDate(post.publishedAt) : "Draft";
+  const isPublished = Boolean(post.publishedAt)
+  const publishedISO = toISO(post.publishedAt)
 
   return (
-    <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6 min-w-0">
-      {/* info */}
-      <div className="min-w-0 flex-1">
-        <h3 className="truncate text-base font-medium leading-6">
+    <article className="flex flex-col gap-4 p-4 transition-colors hover:bg-muted/30 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={isPublished ? "default" : "secondary"}>
+            {isPublished ? "Published" : "Draft"}
+          </Badge>
+
+          {post.categories.map((category) => (
+            <Badge key={category.id} variant="outline">
+              {category.name}
+            </Badge>
+          ))}
+        </div>
+
+        <h3 className="break-words text-base font-semibold leading-snug">
           {post.title}
         </h3>
 
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-white/60">
-          <span>{post.author?.name ?? "—"}</span>
-          <span aria-hidden>•</span>
-          {post.publishedAt ? (
-            <time dateTime={iso}>{pubLabel}</time>
-          ) : (
-            <span>{pubLabel}</span>
-          )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>
+            {post.author?.name ?? "Admin"}
+          </span>
+
+          <span className="inline-flex items-center gap-1">
+            <CalendarDays className="h-3 w-3" />
+
+            {isPublished && publishedISO ? (
+              <time dateTime={publishedISO}>
+                {formatDate(post.publishedAt)}
+              </time>
+            ) : (
+              "Belum dipublikasikan"
+            )}
+          </span>
         </div>
 
-        <p className="mt-2 line-clamp-2 text-sm text-white/75">
-          {post.excerpt || (post as any)?.metaDescription || "—"}
+        <p className="line-clamp-2 max-w-3xl break-words text-sm text-muted-foreground">
+          {post.excerpt ||
+            post.metaDescription ||
+            "Belum ada ringkasan artikel."}
         </p>
-
-        <div className="mt-3 flex flex-wrap gap-2">
-          {post.categories.length ? (
-            post.categories.map((c: any) => (
-              <span
-                key={c.id}
-                className="rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-1 text-xs text-white/80"
-              >
-                {c.name}
-              </span>
-            ))
-          ) : (
-            <span className="text-xs text-white/50">—</span>
-          )}
-        </div>
       </div>
 
-      {/* actions */}
-      <div className="flex shrink-0 items-center gap-2 self-start md:self-center">
-        <EditPostDialog post={post} categories={categories} />
+      <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+        <EditPostDialog
+          post={post}
+          categories={categories}
+        />
+
         <form
           action={async () => {
-            "use server";
-            await deletePost(post.id);
+            "use server"
+            await deletePost(post.id)
           }}
+          className="w-full sm:w-auto"
         >
-          <button
-            className="rounded-xl bg-red-500/15 px-3 py-2 text-sm ring-1 ring-inset ring-red-400/20 transition hover:bg-red-500/25 focus:outline-none focus:ring-2 focus:ring-red-400/40"
-            title={`Hapus "${post.title}"`}
+          <Button
+            type="submit"
+            variant="outline"
+            size="sm"
+            className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
+            title={`Hapus ${post.title}`}
             aria-label={`Hapus ${post.title}`}
           >
+            <Trash2 className="mr-2 h-4 w-4" />
             Hapus
-          </button>
+          </Button>
         </form>
       </div>
-    </div>
-  );
+    </article>
+  )
 }
 
-/* ===== Dialogs (Edit) ===== */
+/* =====================================================
+   EDIT POST DRAWER
+===================================================== */
+
 function EditPostDialog({
   post,
   categories,
 }: {
-  post: PostWithRels;
-  categories: { id: string; name: string }[];
+  post: PostWithRels
+  categories: CategoryOption[]
 }) {
   return (
-    <details className="group">
-      <summary className="cursor-pointer rounded-xl bg-white/15 px-3 py-2 text-sm ring-1 ring-inset ring-white/10 transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30">
-        Edit
-      </summary>
-      <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm">
-        <PostForm post={post} categories={categories} />
-      </div>
-    </details>
-  );
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full sm:w-auto"
+        >
+          <Pencil className="mr-2 h-4 w-4" />
+          Edit
+        </Button>
+      </SheetTrigger>
+
+      <SheetContent
+        side="right"
+        className="flex h-full w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+      >
+        <SheetHeader className="border-b px-5 py-5 text-left sm:px-6">
+          <SheetTitle>Edit Artikel</SheetTitle>
+
+          <SheetDescription className="line-clamp-2">
+            Perbarui konten, kategori, dan metadata artikel.
+            {" "}
+            {post.title}
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-6">
+          <PostForm
+            key={post.id}
+            post={post}
+            categories={categories}
+          />
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
 }
 
-/* ===== Form ===== */
+/* =====================================================
+   POST FORM
+===================================================== */
+
 function PostForm({
   post,
   categories,
 }: {
-  post?: PostWithRels;
-  categories: { id: string; name: string }[];
+  post?: PostWithRels
+  categories: CategoryOption[]
 }) {
   async function action(formData: FormData) {
-    "use server";
-    const get = (k: string) => String(formData.get(k) || "");
-    const categoryIds = formData.getAll("categoryIds").map(String);
+    "use server"
 
-    const published = get("published") === "on";
-    let coverUrl = get("coverUrl");
+    const get = (key: string) => String(formData.get(key) || "")
 
-    const rawFile = formData.get("file");
+    const categoryIds = formData.getAll("categoryIds").map(String)
+
+    const published = get("published") === "on"
+
+    let coverUrl = get("coverUrl")
+
+    const rawFile = formData.get("file")
+
     if (rawFile instanceof File && rawFile.size > 0) {
-      const fd = new FormData();
-      fd.set("file", rawFile);
-      const res = await uploadImage(fd);
-      coverUrl = res.url;
+      const fd = new FormData()
+      fd.set("file", rawFile)
+
+      const result = await uploadImage(fd)
+      coverUrl = result.url
     }
 
     await upsertPost({
@@ -405,161 +592,278 @@ function PostForm({
       categoryIds,
       published,
       slug: get("slug"),
-    });
+    })
   }
 
   return (
-    <form action={action} className="grid gap-5">
-      <input type="hidden" name="id" defaultValue={post?.id} />
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Judul">
-          <input
-            name="title"
-            defaultValue={post?.title ?? ""}
-            className="h-10 rounded-xl bg-white/10 px-3 outline-none ring-1 ring-inset ring-white/10 placeholder-white/45 focus:ring-2 focus:ring-white/30"
-            placeholder="Judul artikel"
-            required
-            aria-required
-          />
-        </Field>
-
-        <Field label="Slug (opsional)">
-          <input
-            name="slug"
-            defaultValue={post?.slug ?? ""}
-            className="h-10 rounded-xl bg-white/10 px-3 outline-none ring-1 ring-inset ring-white/10 placeholder-white/45 focus:ring-2 focus:ring-white/30"
-            placeholder="otomatis dari judul"
-          />
-        </Field>
-      </div>
-
-      <Field label="Excerpt / Ringkasan">
-        <textarea
-          name="excerpt"
-          defaultValue={post?.excerpt ?? ""}
-          rows={3}
-          className="rounded-xl bg-white/10 px-3 py-2 outline-none ring-1 ring-inset ring-white/10 placeholder-white/45 focus:ring-2 focus:ring-white/30"
-        />
-      </Field>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Meta Title">
-          <input
-            name="metaTitle"
-            defaultValue={post?.metaTitle ?? post?.title ?? ""}
-            className="h-10 rounded-xl bg-white/10 px-3 outline-none ring-1 ring-inset ring-white/10 placeholder-white/45 focus:ring-2 focus:ring-white/30"
-          />
-        </Field>
-
-        <Field label="Meta Keywords (comma)">
-          <input
-            name="metaKeywords"
-            defaultValue={
-              Array.isArray((post as any)?.metaKeywords)
-                ? (post as any).metaKeywords.join(", ")
-                : ((post as any)?.metaKeywords ?? "")
-            }
-            className="h-10 rounded-xl bg-white/10 px-3 outline-none ring-1 ring-inset ring-white/10 placeholder-white/45 focus:ring-2 focus:ring-white/30"
-            placeholder="web dev, nextjs, prisma"
-          />
-        </Field>
-      </div>
-
-      <Field label="Meta Description">
-        <textarea
-          name="metaDescription"
-          defaultValue={(post as any)?.metaDescription ?? ""}
-          rows={2}
-          className="rounded-xl bg-white/10 px-3 py-2 outline-none ring-1 ring-inset ring-white/10 placeholder-white/45 focus:ring-2 focus:ring-white/30"
-        />
-      </Field>
-
-      {/* Cover */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Cover URL">
-          <input
-            name="coverUrl"
-            defaultValue={(post as any)?.coverUrl ?? ""}
-            className="h-10 rounded-xl bg-white/10 px-3 outline-none ring-1 ring-inset ring-white/10 placeholder-white/45 focus:ring-2 focus:ring-white/30"
-            placeholder="/uploads/cover.jpg"
-          />
-        </Field>
-
-        <Field label="atau Upload Cover">
-          <input
-            type="file"
-            name="file"
-            className="rounded-xl bg-white/10 px-3 py-2 file:mr-2 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1 ring-1 ring-inset ring-white/10 focus:ring-2 focus:ring-white/30"
-            aria-label="Upload cover"
-          />
-        </Field>
-      </div>
-
-      {/* Categories */}
-      <fieldset className="grid gap-2">
-        <legend className="text-sm text-white/70">Kategori</legend>
-        <div className="flex flex-wrap gap-3">
-          {categories.map((c: any) => {
-            const checked = post?.categories?.some((x: any) => x.id === c.id);
-            return (
-              <label
-                key={c.id}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5"
-              >
-                <input
-                  type="checkbox"
-                  name="categoryIds"
-                  value={c.id}
-                  defaultChecked={!!checked}
-                />
-                <span className="text-sm">{c.name}</span>
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      {/* Editor */}
-      <Editor
-        name="contentHtml"
-        defaultValue={(post as any)?.contentHtml ?? ""}
-        uploadAction={uploadImage}
+    <form action={action} className="space-y-6">
+      <input
+        type="hidden"
+        name="id"
+        value={post?.id ?? ""}
+        readOnly
       />
 
-      <label className="inline-flex items-center gap-2">
-        <input
-          type="checkbox"
-          name="published"
-          defaultChecked={!!post?.publishedAt}
-        />
-        <span className="text-sm">Publish</span>
-      </label>
+      {/* BASIC INFORMATION */}
 
-      <div className="flex gap-2">
-        <button
+      <section className="space-y-4">
+        <div>
+          <h4 className="font-medium">
+            Informasi Artikel
+          </h4>
+
+          <p className="text-sm text-muted-foreground">
+            Informasi utama yang ditampilkan pada website.
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <FormField label="Judul Artikel" required>
+            <Input
+              name="title"
+              defaultValue={post?.title ?? ""}
+              placeholder="Masukkan judul artikel"
+              required
+            />
+          </FormField>
+
+          <FormField label="Slug">
+            <Input
+              name="slug"
+              defaultValue={post?.slug ?? ""}
+              placeholder="otomatis dari judul"
+            />
+          </FormField>
+        </div>
+
+        <FormField label="Ringkasan Artikel">
+          <Textarea
+            name="excerpt"
+            defaultValue={post?.excerpt ?? ""}
+            placeholder="Tulis ringkasan artikel..."
+            rows={3}
+          />
+        </FormField>
+      </section>
+
+      <Separator />
+
+      {/* SEO */}
+
+      <section className="space-y-4">
+        <div>
+          <h4 className="font-medium">
+            Search Engine Optimization
+          </h4>
+
+          <p className="text-sm text-muted-foreground">
+            Atur metadata untuk membantu artikel ditemukan melalui mesin pencari.
+          </p>
+        </div>
+
+        <FormField label="Meta Title">
+          <Input
+            name="metaTitle"
+            defaultValue={post?.metaTitle ?? post?.title ?? ""}
+            placeholder="Judul SEO artikel"
+          />
+        </FormField>
+
+        <FormField label="Meta Keywords">
+          <Input
+            name="metaKeywords"
+            defaultValue={formatMetaKeywords(post?.metaKeywords)}
+            placeholder="nextjs, web development, teknologi"
+          />
+        </FormField>
+
+        <FormField label="Meta Description">
+          <Textarea
+            name="metaDescription"
+            defaultValue={post?.metaDescription ?? ""}
+            placeholder="Deskripsi untuk hasil pencarian Google..."
+            rows={3}
+          />
+        </FormField>
+      </section>
+
+      <Separator />
+
+      {/* MEDIA */}
+
+      <section className="space-y-4">
+        <div>
+          <h4 className="font-medium">
+            Media Artikel
+          </h4>
+
+          <p className="text-sm text-muted-foreground">
+            Masukkan URL cover atau unggah gambar baru.
+          </p>
+        </div>
+
+        <FormField label="Cover Image URL">
+          <Input
+            name="coverUrl"
+            defaultValue={post?.coverUrl ?? ""}
+            placeholder="https://example.com/image.jpg"
+          />
+        </FormField>
+
+        <FormField label="Upload Cover">
+          <Input
+            type="file"
+            name="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1 file:text-sm file:font-medium"
+          />
+
+          <p className="text-xs text-muted-foreground">
+            Format gambar JPG, PNG, atau WebP. Validasi ukuran dilakukan oleh server.
+          </p>
+        </FormField>
+      </section>
+
+      <Separator />
+
+      {/* CATEGORIES */}
+
+      <section className="space-y-3">
+        <div>
+          <h4 className="font-medium">
+            Kategori
+          </h4>
+
+          <p className="text-sm text-muted-foreground">
+            Pilih satu atau lebih kategori untuk artikel ini.
+          </p>
+        </div>
+
+        {categories.length > 0 ? (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {categories.map((category) => {
+              const checked = post?.categories.some(
+                (item) => item.id === category.id
+              )
+
+              return (
+                <label
+                  key={category.id}
+                  className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50"
+                >
+                  <input
+                    type="checkbox"
+                    name="categoryIds"
+                    value={category.id}
+                    defaultChecked={!!checked}
+                    className="h-4 w-4 accent-primary"
+                  />
+
+                  <span className="break-words text-sm font-medium">
+                    {category.name}
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        ) : (
+          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+            Belum ada kategori. Tambahkan kategori sebelum mengelompokkan artikel.
+          </p>
+        )}
+      </section>
+
+      <Separator />
+
+      {/* CONTENT */}
+
+      <section className="space-y-3">
+        <div>
+          <h4 className="font-medium">
+            Konten Artikel
+          </h4>
+
+          <p className="text-sm text-muted-foreground">
+            Tulis dan format isi artikel menggunakan editor.
+          </p>
+        </div>
+
+        <Editor
+          name="contentHtml"
+          defaultValue={post?.content ?? ""}
+          uploadAction={uploadImage}
+        />
+      </section>
+
+      <Separator />
+
+      {/* PUBLISH */}
+
+      <section className="flex flex-col gap-4 rounded-lg border border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <p className="text-sm font-medium">
+            Status Publikasi
+          </p>
+
+          <p className="text-xs text-muted-foreground">
+            Aktifkan untuk menampilkan artikel di website.
+          </p>
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            name="published"
+            defaultChecked={!!post?.publishedAt}
+            className="h-4 w-4 accent-primary"
+          />
+
+          <span className="text-sm font-medium">
+            Publish artikel
+          </span>
+        </label>
+      </section>
+
+      {/* SUBMIT */}
+
+      <div className="flex flex-col-reverse gap-2 border-t border-border pt-5 sm:flex-row sm:justify-end">
+        <Button
           type="submit"
-          className="rounded-xl bg-emerald-500/20 px-4 py-2 ring-1 ring-inset ring-emerald-400/25 transition hover:bg-emerald-500/30 focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
+          className="w-full sm:w-auto"
         >
-          Simpan
-        </button>
+          {post ? "Simpan Perubahan" : "Buat Artikel"}
+        </Button>
       </div>
     </form>
-  );
+  )
 }
 
-/* ===== Field Wrapper ===== */
-function Field({
+/* =====================================================
+   FORM FIELD
+===================================================== */
+
+function FormField({
   label,
+  required,
   children,
 }: {
-  label: string;
-  children: React.ReactNode;
+  label: string
+  required?: boolean
+  children: ReactNode
 }) {
   return (
-    <label className="grid gap-1.5">
-      <span className="text-sm text-white/70">{label}</span>
+    <div className="space-y-2">
+      <p className="text-sm font-medium">
+        {label}
+
+        {required && (
+          <span className="ml-1 text-destructive">
+            *
+          </span>
+        )}
+      </p>
+
       {children}
-    </label>
-  );
+    </div>
+  )
 }

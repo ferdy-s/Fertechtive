@@ -1,12 +1,13 @@
+
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
-import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
 import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
@@ -19,6 +20,7 @@ import {
   $getSelection,
   $isRangeSelection,
   FORMAT_TEXT_COMMAND,
+  EditorState,
   LexicalEditor,
 } from "lexical";
 
@@ -37,30 +39,37 @@ import { $setBlocksType } from "@lexical/selection";
 /* =======================================================
    Upload helper
    ======================================================= */
+
 async function uploadImage(file: File): Promise<string> {
   const formData = new FormData();
   formData.append("file", file);
 
-  const res = await fetch("/api/upload", {
+  const response = await fetch("/api/upload", {
     method: "POST",
     body: formData,
   });
 
-  if (!res.ok) {
-    throw new Error("Upload gagal");
+  if (!response.ok) {
+    throw new Error("Upload gambar gagal. Silakan coba kembali.");
   }
 
-  const data = await res.json();
-  return data.url as string;
+  const data = await response.json();
+
+  if (!data.url || typeof data.url !== "string") {
+    throw new Error("Server tidak mengembalikan URL gambar yang valid.");
+  }
+
+  return data.url;
 }
 
 /* =======================================================
    Placeholder
    ======================================================= */
+
 function Placeholder() {
   return (
-    <div className="pointer-events-none select-none text-white/40">
-      Tulis konten di sini…
+    <div className="pointer-events-none select-none text-muted-foreground">
+      Tulis konten di sini...
     </div>
   );
 }
@@ -68,21 +77,45 @@ function Placeholder() {
 /* =======================================================
    Toolbar
    ======================================================= */
+
 function Toolbar({ editor }: { editor: LexicalEditor }) {
+  const [uploading, setUploading] = useState(false);
+
+  const buttonClass =
+    "rounded-md px-2 py-1.5 text-xs font-medium transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50";
+
   const promptLink = () => {
     const href = prompt("Masukkan URL");
+
     if (href === null) return;
-    editor.dispatchCommand(TOGGLE_LINK_COMMAND, href || null);
+
+    const trimmedUrl = href.trim();
+
+    if (
+      trimmedUrl &&
+      !/^https?:\/\//i.test(trimmedUrl) &&
+      !trimmedUrl.startsWith("/") &&
+      !trimmedUrl.startsWith("#") &&
+      !trimmedUrl.startsWith("mailto:")
+    ) {
+      alert("Masukkan URL yang valid.");
+      return;
+    }
+
+    editor.dispatchCommand(
+      TOGGLE_LINK_COMMAND,
+      trimmedUrl || null,
+    );
   };
 
   const setHeading = (tag: "paragraph" | "h1" | "h2" | "h3") => {
     editor.update(() => {
       const selection = $getSelection();
+
       if (!$isRangeSelection(selection)) return;
 
       if (tag === "paragraph") {
-        const p = $createParagraphNode();
-        selection.getNodes().forEach((node) => node.replace(p));
+        $setBlocksType(selection, () => $createParagraphNode());
       } else {
         $setBlocksType(selection, () => new HeadingNode(tag));
       }
@@ -91,82 +124,111 @@ function Toolbar({ editor }: { editor: LexicalEditor }) {
 
   const insertImage = () => {
     const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*";
 
-    input.onchange = () => {
+    input.type = "file";
+    input.accept = "image/jpeg,image/png,image/webp";
+
+    input.onchange = async () => {
       const file = input.files?.[0];
+
       if (!file) return;
 
-      const previewUrl = URL.createObjectURL(file);
+      if (file.size > 5 * 1024 * 1024) {
+        alert("Ukuran gambar maksimal 5 MB.");
+        return;
+      }
 
-      editor.update(() => {
-        const dom = new DOMParser().parseFromString(
-          `<p><img src="${previewUrl}" alt="" data-preview="true" /></p>`,
-          "text/html",
+      setUploading(true);
+
+      try {
+        const imageUrl = await uploadImage(file);
+
+        editor.update(() => {
+          const paragraph = $createParagraphNode();
+          const dom = new DOMParser().parseFromString(
+            `<p><img src="${imageUrl}" alt="${file.name.replace(/[&<>"']/g, "")}" /></p>`,
+            "text/html",
+          );
+
+          const nodes = $generateNodesFromDOM(editor, dom);
+
+          nodes.forEach((node) => {
+            paragraph.append(node);
+          });
+
+          $getRoot().append(paragraph);
+        });
+      } catch (error) {
+        console.error("Image upload error:", error);
+        alert(
+          error instanceof Error
+            ? error.message
+            : "Gagal mengunggah gambar.",
         );
-
-        const nodes = $generateNodesFromDOM(editor, dom);
-        const root = $getRoot();
-        nodes.forEach((n) => root.append(n));
-      });
+      } finally {
+        setUploading(false);
+      }
     };
 
     input.click();
   };
 
   return (
-    <div className="flex flex-wrap gap-1 rounded-lg border border-white/15 bg-black/30 p-1">
+    <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-muted/30 p-1">
       <button
         type="button"
-        className="px-2 py-1 rounded hover:bg-white/10"
+        className={buttonClass}
         onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "bold")}
+        title="Bold"
       >
-        B
+        <strong>B</strong>
       </button>
 
       <button
         type="button"
-        className="px-2 py-1 rounded hover:bg-white/10"
+        className={`${buttonClass} italic`}
         onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "italic")}
+        title="Italic"
       >
         I
       </button>
 
       <button
         type="button"
-        className="px-2 py-1 rounded hover:bg-white/10"
+        className={buttonClass}
         onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "code")}
+        title="Code"
       >
         Code
       </button>
 
       <button
         type="button"
-        className="px-2 py-1 rounded hover:bg-white/10"
+        className={buttonClass}
         onClick={promptLink}
+        title="Insert link"
       >
         Link
       </button>
 
-      <div className="mx-1 w-px bg-white/15" />
+      <div className="mx-1 h-5 w-px bg-border" />
 
       {(["paragraph", "h1", "h2", "h3"] as const).map((tag) => (
         <button
           key={tag}
           type="button"
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className={buttonClass}
           onClick={() => setHeading(tag)}
         >
           {tag === "paragraph" ? "P" : tag.toUpperCase()}
         </button>
       ))}
 
-      <div className="mx-1 w-px bg-white/15" />
+      <div className="mx-1 h-5 w-px bg-border" />
 
       <button
         type="button"
-        className="px-2 py-1 rounded hover:bg-white/10"
+        className={buttonClass}
         onClick={() =>
           editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined)
         }
@@ -176,7 +238,7 @@ function Toolbar({ editor }: { editor: LexicalEditor }) {
 
       <button
         type="button"
-        className="px-2 py-1 rounded hover:bg-white/10"
+        className={buttonClass}
         onClick={() =>
           editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined)
         }
@@ -186,10 +248,11 @@ function Toolbar({ editor }: { editor: LexicalEditor }) {
 
       <button
         type="button"
-        className="px-2 py-1 rounded hover:bg-white/10"
+        className={buttonClass}
         onClick={() =>
           editor.update(() => {
             const selection = $getSelection();
+
             if ($isRangeSelection(selection)) {
               $setBlocksType(selection, () => new QuoteNode());
             }
@@ -199,14 +262,15 @@ function Toolbar({ editor }: { editor: LexicalEditor }) {
         Quote
       </button>
 
-      <div className="mx-1 w-px bg-white/15" />
+      <div className="mx-1 h-5 w-px bg-border" />
 
       <button
         type="button"
-        className="px-2 py-1 rounded hover:bg-white/10"
+        className={buttonClass}
         onClick={insertImage}
+        disabled={uploading}
       >
-        Image
+        {uploading ? "Uploading..." : "Image"}
       </button>
     </div>
   );
@@ -215,6 +279,7 @@ function Toolbar({ editor }: { editor: LexicalEditor }) {
 /* =======================================================
    Main Component
    ======================================================= */
+
 export default function RichTextEditor({
   name,
   label = "Content",
@@ -231,50 +296,67 @@ export default function RichTextEditor({
     namespace: "RichTextEditor",
     editable: true,
     onError(error: Error) {
-      console.error(error);
+      console.error("Lexical editor error:", error);
     },
     theme: {
       paragraph: "mb-2",
-      quote: "border-l-4 border-white/20 pl-3 italic",
+      quote: "border-l-4 border-border pl-3 italic text-muted-foreground",
       heading: {
-        h1: "text-2xl font-bold mt-4 mb-2",
-        h2: "text-xl font-semibold mt-4 mb-2",
-        h3: "text-lg font-semibold mt-3 mb-2",
+        h1: "mb-2 mt-4 text-2xl font-bold",
+        h2: "mb-2 mt-4 text-xl font-semibold",
+        h3: "mb-2 mt-3 text-lg font-semibold",
       },
-      code: "rounded bg-white/10 px-1 py-0.5 font-mono",
+      code: "rounded bg-muted px-1 py-0.5 font-mono",
       list: {
-        ul: "list-disc ml-6",
-        ol: "list-decimal ml-6",
+        ul: "ml-6 list-disc",
+        ol: "ml-6 list-decimal",
         listitem: "my-1",
       },
-      link: "underline underline-offset-4",
+      link: "text-primary underline underline-offset-4",
     },
-    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, CodeNode, LinkNode],
+    nodes: [
+      HeadingNode,
+      QuoteNode,
+      ListNode,
+      ListItemNode,
+      CodeNode,
+      LinkNode,
+    ],
   };
 
-  const handleChange = (editorState: any, editor: LexicalEditor) => {
+const handleChange = useCallback(
+  (editorState: EditorState, editor: LexicalEditor) => {
     editorState.read(() => {
       const html = $generateHtmlFromNodes(editor);
+
       if (hiddenRef.current) {
         hiddenRef.current.value = html;
       }
     });
-  };
+  },
+  [],
+);
 
   return (
     <div className="grid gap-2 text-sm">
-      <label>{label}</label>
+      <label className="font-medium text-foreground">{label}</label>
 
       <LexicalComposer initialConfig={initialConfig}>
         <EditorShell
-          id={id}
-          initialHTML={initialHTML}
-          hiddenRef={hiddenRef}
-          onChange={handleChange}
-        />
+  id={id}
+  initialHTML={initialHTML}
+  onChange={handleChange}
+/>
       </LexicalComposer>
 
-      <textarea name={name} ref={hiddenRef} className="hidden" />
+      <textarea
+        name={name}
+        ref={hiddenRef}
+        defaultValue={initialHTML}
+        className="hidden"
+        readOnly
+        aria-hidden="true"
+      />
     </div>
   );
 }
@@ -282,28 +364,40 @@ export default function RichTextEditor({
 /* =======================================================
    Editor Shell
    ======================================================= */
+
 function EditorShell({
   id,
   initialHTML,
-  hiddenRef,
   onChange,
 }: {
   id: string;
   initialHTML: string;
-  hiddenRef: React.RefObject<HTMLTextAreaElement | null>;
-  onChange: (editorState: any, editor: LexicalEditor) => void;
+  onChange: (editorState: EditorState, editor: LexicalEditor) => void;
 }) {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
-    if (!initialHTML) return;
-
     editor.update(() => {
-      const dom = new DOMParser().parseFromString(initialHTML, "text/html");
-      const nodes = $generateNodesFromDOM(editor, dom);
       const root = $getRoot();
       root.clear();
-      nodes.forEach((node) => root.append(node));
+
+      if (!initialHTML) {
+        root.append($createParagraphNode());
+        return;
+      }
+
+      const dom = new DOMParser().parseFromString(
+        initialHTML,
+        "text/html",
+      );
+
+      const nodes = $generateNodesFromDOM(editor, dom);
+
+      if (nodes.length > 0) {
+        nodes.forEach((node) => root.append(node));
+      } else {
+        root.append($createParagraphNode());
+      }
     });
   }, [editor, initialHTML]);
 
@@ -311,18 +405,18 @@ function EditorShell({
     <div className="grid gap-2">
       <Toolbar editor={editor} />
 
-      <div className="rounded-lg border border-white/15 bg-black/40">
+      <div className="relative rounded-lg border bg-background text-foreground">
         <RichTextPlugin
           contentEditable={
             <ContentEditable
               id={id}
-              className="min-h-[12rem] px-3 py-2 outline-none prose prose-invert max-w-none"
+              className="prose min-h-[12rem] max-w-none px-3 py-3 text-foreground outline-none dark:prose-invert"
             />
           }
           placeholder={<Placeholder />}
           ErrorBoundary={() => (
-            <div className="p-2 text-xs text-red-400">
-              Terjadi kesalahan editor
+            <div className="p-3 text-xs text-destructive">
+              Terjadi kesalahan pada editor.
             </div>
           )}
         />
@@ -331,7 +425,6 @@ function EditorShell({
         <ListPlugin />
         <LinkPlugin />
         <MarkdownShortcutPlugin transformers={TRANSFORMERS} />
-        <AutoFocusPlugin />
         <OnChangePlugin onChange={onChange} />
       </div>
     </div>

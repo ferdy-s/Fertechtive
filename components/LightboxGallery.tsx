@@ -90,11 +90,13 @@ export default function LightboxGallery({ gallery, title }: Props) {
               transition-transform duration-500 hover:scale-[1.03]
               cursor-pointer"
             >
-              <img
-                src={src}
-                alt={`${title} preview ${i + 1}`}
-                className="w-full h-full object-cover"
-              />
+             <Image
+  src={src}
+  alt={`${title} preview ${i + 1}`}
+  fill
+  sizes="(max-width: 640px) 85vw, (max-width: 1024px) 55vw, 30vw"
+  className="object-cover"
+/>
             </div>
           ))}
         </div>

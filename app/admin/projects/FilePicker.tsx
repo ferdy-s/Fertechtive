@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
+import Image from "next/image";
 type PickedImages = {
   thumbnail: File | null;
   gallery: File[];
@@ -99,11 +99,14 @@ export default function FilePicker({
               className="relative aspect-square overflow-hidden rounded-lg
               border border-white/10 bg-[#10131A]"
             >
-              <img
-                src={p.url}
-                alt={`preview-${i}`}
-                className="h-full w-full object-cover"
-              />
+              <Image
+  src={p.url}
+  alt={`preview-${i}`}
+  fill
+  unoptimized
+  sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 25vw"
+  className="object-cover"
+/>
 
               {i === 0 && (
                 <span

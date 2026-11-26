@@ -1,8 +1,10 @@
+
 import { prisma } from "@/lib/prisma";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import LightboxGallery from "@/components/LightboxGallery";
+import ProjectContentRenderer from "@/components/portfolio/ProjectContentRenderer";
 
 /* =================== Constants =================== */
 
@@ -42,9 +44,7 @@ export async function generateMetadata({
   const { slug } = await params;
 
   const project = await prisma.project.findUnique({
-    where: {
-      slug,
-    },
+    where: { slug },
     select: {
       slug: true,
       title: true,
@@ -57,15 +57,10 @@ export async function generateMetadata({
     },
   });
 
-  /*
-   * Project tidak ditemukan atau belum dipublikasikan:
-   * jangan biarkan halaman masuk index.
-   */
   if (!project || !project.publishedAt) {
     return {
       title: "Project Tidak Ditemukan | Fertechtive",
       description: "Project yang Anda cari tidak tersedia.",
-
       robots: {
         index: false,
         follow: false,
@@ -93,7 +88,6 @@ export async function generateMetadata({
     metadataBase: new URL(SITE_URL),
 
     title,
-
     description,
 
     alternates: {
@@ -103,7 +97,6 @@ export async function generateMetadata({
     robots: {
       index: true,
       follow: true,
-
       googleBot: {
         index: true,
         follow: true,
@@ -120,7 +113,6 @@ export async function generateMetadata({
       description,
       siteName: "Fertechtive",
       locale: "id_ID",
-
       images: [
         {
           url: image,
@@ -150,19 +142,14 @@ export default async function PortfolioDetailPage({
   const { slug } = await params;
 
   const project = await prisma.project.findUnique({
-    where: {
-      slug,
-    },
+    where: { slug },
   });
 
-  /*
-   * Konsisten dengan sitemap:
-   * hanya project yang published yang boleh
-   * diakses sebagai halaman publik.
-   */
   if (!project || !project.publishedAt) {
     return notFound();
   }
+
+  /* =================== Project Data =================== */
 
   const title =
     typeof project.title === "string"
@@ -201,55 +188,39 @@ export default async function PortfolioDetailPage({
 
   const gallery = images;
 
-  const canonical =
-    `${SITE_URL}/portfolio/${project.slug}`;
+  const canonical = `${SITE_URL}/portfolio/${project.slug}`;
 
   /* =================== Structured Data =================== */
 
   const structuredData = {
     "@context": "https://schema.org",
-
     "@type": "CreativeWork",
-
     "@id": `${canonical}#project`,
 
     name: title,
-
     description,
-
     url: canonical,
-
     image: [coverUrl],
-
     inLanguage: "id-ID",
 
     author: {
       "@type": "Person",
-
       "@id": `${SITE_URL}#person`,
-
       name: "Ferdy Salsabilla",
-
       url: `${SITE_URL}/about`,
     },
 
     creator: {
       "@type": "Person",
-
       "@id": `${SITE_URL}#person`,
-
       name: "Ferdy Salsabilla",
-
       url: `${SITE_URL}/about`,
     },
 
     ...(project.publishedAt
       ? {
-          dateCreated:
-            project.createdAt.toISOString(),
-
-          datePublished:
-            project.publishedAt.toISOString(),
+          dateCreated: project.createdAt.toISOString(),
+          datePublished: project.publishedAt.toISOString(),
         }
       : {}),
 
@@ -269,27 +240,19 @@ export default async function PortfolioDetailPage({
 
   const breadcrumbData = {
     "@context": "https://schema.org",
-
     "@type": "BreadcrumbList",
 
     itemListElement: [
       {
         "@type": "ListItem",
-
         position: 1,
-
         name: "Portfolio",
-
         item: `${SITE_URL}/portfolio`,
       },
-
       {
         "@type": "ListItem",
-
         position: 2,
-
         name: title,
-
         item: canonical,
       },
     ],
@@ -298,49 +261,89 @@ export default async function PortfolioDetailPage({
   /* =================== PAGE =================== */
 
   return (
-    <section className="relative min-h-screen bg-[#0B0D12] text-white antialiased">
+    <section className="relative min-h-screen overflow-hidden bg-black text-white antialiased">
+
       {/* Background */}
 
-      <div className="absolute inset-0 -z-20 bg-gradient-to-b from-[#0B0D12] via-[#0A0D14] to-black" />
+      <div className="absolute inset-0 -z-20 bg-gradient-to-b from-black via-[#080808] to-black" />
 
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 opacity-[0.04]
-          [background-image:linear-gradient(to_right,rgba(255,255,255,.35)_1px,transparent_1px),
-          linear-gradient(to_bottom,rgba(255,255,255,.35)_1px,transparent_1px)]
-          [background-size:32px_32px]"
+        className="
+          absolute inset-0 -z-10 opacity-[0.035]
+          [background-image:linear-gradient(to_right,rgba(255,255,255,.35)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,.35)_1px,transparent_1px)]
+          [background-size:32px_32px]
+        "
       />
 
       {/* =================== HERO =================== */}
 
-      <header className="mx-auto max-w-[1400px] px-5 sm:px-8 md:px-10 pt-24 sm:pt-28 md:pt-40 pb-8 sm:pb-10 md:pb-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
+      <header className="mx-auto max-w-[1400px] px-5 pb-8 pt-24 sm:px-8 sm:pt-28 md:px-10 md:pb-10 md:pt-40">
+
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
 
           {/* TEXT */}
 
           <div className="lg:col-span-5">
+
             {category ? (
-              <span className="inline-flex rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs uppercase tracking-wide text-white/60">
+              <span
+                className="
+                  inline-flex rounded-full
+                  border border-white/10
+                  bg-white/[0.04]
+                  px-3 py-1
+                  text-xs font-medium uppercase tracking-wide
+                  text-white/60
+                "
+              >
                 {category}
               </span>
             ) : null}
 
-            <h1 className="mt-4 text-[32px] sm:text-[40px] lg:text-[54px] font-semibold leading-[1.08] tracking-tight">
+            <h1
+              className="
+                mt-4
+                text-[32px] font-semibold leading-[1.08]
+                tracking-tight text-white
+                sm:text-[40px]
+                lg:text-[54px]
+              "
+            >
               {title}
             </h1>
 
             {description ? (
-              <p className="mt-4 max-w-[520px] text-[15px] sm:text-[16px] text-white/75 leading-relaxed">
+              <p
+                className="
+                  mt-4 max-w-[520px]
+                  text-[15px] leading-relaxed
+                  text-white/65
+                  sm:text-base
+                "
+              >
                 {description}
               </p>
             ) : null}
 
+            {/* TAGS */}
+
             {tags.length > 0 && (
               <div className="mt-5 flex flex-wrap gap-2">
-                {tags.map((tag) => (
+                {tags.map((tag, index) => (
                   <span
-                    key={tag}
-                    className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[11px] text-white/75"
+                    key={`${tag}-${index}`}
+                    className="
+                      rounded-full
+                      border border-white/[0.08]
+                      bg-[#151515]
+                      px-3.5 py-1.5
+                      text-[11px] font-medium
+                      text-white/65
+                      transition-colors
+                      hover:bg-[#202020]
+                      hover:text-white
+                    "
                   >
                     {tag}
                   </span>
@@ -349,46 +352,62 @@ export default async function PortfolioDetailPage({
             )}
           </div>
 
-          {/* IMAGE */}
+          {/* COVER IMAGE */}
 
-          <div className="lg:col-span-7 mt-2 lg:mt-0">
-            <figure className="relative aspect-[14/9] overflow-hidden rounded-3xl border border-white/10 bg-[#10131A] shadow-[0_40px_120px_-50px_rgba(0,0,0,0.85)]">
+          <div className="mt-2 lg:col-span-7 lg:mt-0">
+
+            <figure
+              className="
+                relative aspect-[14/9]
+                overflow-hidden rounded-2xl
+                border border-white/10
+                bg-[#111111]
+                shadow-[0_30px_80px_-45px_rgba(255,255,255,0.08)]
+                sm:rounded-3xl
+              "
+            >
               <Image
                 src={cover}
                 alt={title}
                 fill
                 priority
-                sizes="(max-width:1024px) 100vw, 800px"
-                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 800px"
+                className="object-cover transition-transform duration-700 hover:scale-[1.02]"
               />
             </figure>
+
           </div>
 
           {/* GALLERY */}
 
-          <div className="lg:col-span-12 mt-4">
-            <div className="mx-auto max-w-[1400px] px-5 sm:px-8 md:px-12">
-              <LightboxGallery
-                gallery={gallery}
-                title={title}
-              />
+          {gallery.length > 0 && (
+            <div className="mt-2 lg:col-span-12 lg:mt-4">
+              <div className="mx-auto max-w-[1400px]">
+                <LightboxGallery
+                  gallery={gallery}
+                  title={title}
+                />
+              </div>
             </div>
-          </div>
+          )}
+
         </div>
       </header>
 
-      {/* =================== CONTENT =================== */}
+      {/* =================== PROJECT CONTENT =================== */}
 
-      <main className="mx-auto max-w-[1250px] px-5 sm:px-10 lg:px-14 pb-16 sm:pb-20">
-        <article
-          className="prose prose-invert max-w-none leading-[1.7] text-white/85"
-          dangerouslySetInnerHTML={{
-            __html: html,
-          }}
-        />
-
-        {!html && (
-          <p className="mt-9 text-center text-sm text-white/45">
+      <main
+        className="
+          mx-auto max-w-[1250px]
+          px-5 pb-16
+          sm:px-8 sm:pb-20
+          lg:px-14
+        "
+      >
+        {html ? (
+          <ProjectContentRenderer content={html} />
+        ) : (
+          <p className="mt-9 text-center text-sm text-white/40">
             Konten proyek ini belum diisi.
           </p>
         )}
@@ -409,6 +428,7 @@ export default async function PortfolioDetailPage({
           __html: JSON.stringify(breadcrumbData),
         }}
       />
+
     </section>
   );
 }

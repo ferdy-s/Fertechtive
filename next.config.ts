@@ -1,3 +1,4 @@
+
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -5,7 +6,8 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "**",
+        hostname: "ljzzoldfvpdmbbogzzyn.supabase.co",
+        pathname: "/storage/v1/object/public/**",
       },
     ],
   },
@@ -21,7 +23,6 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: true,
   },
 
-  // 🔥 TAMBAHKAN INI
   eslint: {
     ignoreDuringBuilds: true,
   },

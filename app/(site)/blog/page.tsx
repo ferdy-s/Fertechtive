@@ -276,7 +276,7 @@ export default async function Page({
 
   return (
     <main
-      className="relative isolate min-h-screen overflow-hidden bg-[#05060A] text-white"
+      className="relative isolate min-h-screen overflow-hidden bg-black text-white"
       aria-label="Halaman Blog"
     >
       {/* ================= BACKGROUND ================= */}
@@ -286,7 +286,7 @@ export default async function Page({
   className="pointer-events-none absolute inset-0 -z-10"
 >
   {/* Subtle ambient glow */}
-  <div className="absolute inset-0 bg-[radial-gradient(900px_500px_at_15%_0%,rgba(56,189,248,0.025),transparent_65%),radial-gradient(900px_500px_at_85%_0%,rgba(139,92,246,0.025),transparent_65%)]" />
+  <div className="absolute inset-0 bg-[radial-gradient(900px_500px_at_50%_0%,rgba(255,255,255,0.025),transparent_65%)]" />
 
   {/* Very subtle grid */}
   <div
@@ -305,11 +305,12 @@ export default async function Page({
 
       <section className="mx-auto max-w-[1520px] px-5 pt-36 pb-10 sm:px-6 md:px-10 md:pt-30 lg:px-16">
 
-        {/* ================= FEATURED ARTICLE ================= */}
 
-       {featured && (
+{/* ================= FEATURED ARTICLE ================= */}
+
+{featured && (
   <article
-    className="group mb-6 grid grid-cols-1 overflow-hidden rounded-[32px] border border-white/10 bg-[#0A0E14]/70 transition-all hover:border-white/20 lg:grid-cols-[1.08fr_1fr]"
+    className="group mb-6 grid grid-cols-1 overflow-hidden rounded-[32px] border border-white/10 bg-[#0A0A0A] transition-all hover:border-white/20 lg:grid-cols-[1.08fr_1fr]"
     aria-labelledby={`post-${featured.id}-title`}
   >
     <Link
@@ -332,10 +333,9 @@ export default async function Page({
             priority
             fetchPriority="high"
             sizes="(max-width:1024px) 100vw, 55vw"
-            className="block h-auto w-full object-contain transition-transform duration-700 group-hover:scale-[1.01]"
           />
         ) : (
-          <div className="aspect-video w-full bg-gradient-to-br from-cyan-700/20 to-violet-800/20" />
+          <div className="aspect-video w-full bg-neutral-900" />
         )}
 
         <div
@@ -349,7 +349,7 @@ export default async function Page({
       </div>
 
       {/* TEXT */}
-      <div className="flex flex-col justify-center p-6 sm:p-8 md:p-10 xl:p-12">
+      <div className="flex flex-col justify-center px-6 py-5 sm:px-8 sm:py-6 md:px-10 md:py-8 xl:px-12 xl:py-8">
         <h2
           id={`post-${featured.id}-title`}
           className="text-[24px] font-semibold leading-[1.12] sm:text-[28px] md:text-[34px] xl:text-[40px]"
@@ -375,6 +375,7 @@ export default async function Page({
   </article>
 )}
 
+
         {/* ================= SEARCH + CATEGORY ================= */}
 
        <BlogListClient
@@ -398,7 +399,7 @@ export default async function Page({
               {rest.map((p) => (
                 <li key={p.id} className="list-none">
                   <article
-                    className="group relative overflow-hidden rounded-2xl bg-[#0B1119]/75 transition-all hover:bg-[#0E1521]/85"
+                    className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#0A0A0A] transition-all hover:border-white/20 hover:bg-[#141414]"
                     aria-labelledby={`post-${p.id}-title`}
                   >
                     <Link

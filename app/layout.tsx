@@ -58,7 +58,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="id">
-      <body className={`${inter.className} bg-black text-white antialiased`}>
+       <body
+    className={`${inter.className} min-h-screen bg-background text-foreground antialiased`}
+  >
         <PageTransition />
 
         {children}

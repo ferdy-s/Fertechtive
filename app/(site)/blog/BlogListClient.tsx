@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -38,15 +39,8 @@ export default function BlogListClient({
   const searchParams = useSearchParams();
 
   const [isPending, startTransition] = useTransition();
-
   const inputId = useId();
 
-  /*
-   * One ref for the entire filter section.
-   *
-   * This avoids the previous problem where the same
-   * category ref was attached to both desktop and mobile.
-   */
   const sectionRef = useRef<HTMLElement | null>(null);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(
@@ -65,8 +59,6 @@ export default function BlogListClient({
   /* ================= SEARCH STATE ================= */
 
   const [search, setSearch] = useState(queryFromUrl);
-
-  /* ================= SYNC SEARCH ================= */
 
   useEffect(() => {
     setSearch(queryFromUrl);
@@ -126,7 +118,6 @@ export default function BlogListClient({
     value?: string,
   ) => {
     const params = new URLSearchParams(searchParams.toString());
-
     const normalizedValue = value?.trim() ?? "";
 
     if (!normalizedValue || normalizedValue === "all") {
@@ -135,10 +126,7 @@ export default function BlogListClient({
       params.set(key, normalizedValue);
     }
 
-    /*
-     * Reset pagination whenever
-     * search or category changes.
-     */
+    // Reset pagination when search or category changes.
     params.delete("page");
 
     const queryString = params.toString();
@@ -146,9 +134,7 @@ export default function BlogListClient({
     startTransition(() => {
       router.replace(
         `${pathname}${queryString ? `?${queryString}` : ""}`,
-        {
-          scroll: false,
-        },
+        { scroll: false },
       );
     });
   };
@@ -173,16 +159,18 @@ export default function BlogListClient({
   return (
     <section
       ref={sectionRef}
-      className="sticky top-[84px] z-30 mb-6 w-full rounded-2xl border border-white/10 bg-[#0C121B]/85 shadow-[0_10px_36px_rgba(0,0,0,0.30)] backdrop-blur-xl"
+      className="
+        sticky top-[84px] z-30 mb-6 w-full
+        rounded-2xl border border-white/10
+        bg-black/90
+        shadow-[0_10px_36px_rgba(0,0,0,0.30)]
+        backdrop-blur-xl
+      "
       aria-label="Filter dan pencarian artikel"
     >
-      {/* =========================================================
-          DESKTOP / TABLET
-          ========================================================= */}
+      {/* DESKTOP / TABLET */}
 
       <div className="hidden min-w-0 items-center gap-3 p-3 sm:flex">
-        {/* ================= SEARCH ================= */}
-
         <div className="min-w-0 flex-1">
           <SearchInput
             inputId={inputId}
@@ -192,14 +180,10 @@ export default function BlogListClient({
           />
         </div>
 
-        {/* ================= RESULT ================= */}
-
         <ResultCount
           total={total}
           isPending={isPending}
         />
-
-        {/* ================= FILTER ================= */}
 
         <FilterControls
           categories={categories}
@@ -211,13 +195,9 @@ export default function BlogListClient({
         />
       </div>
 
-      {/* =========================================================
-          MOBILE
-          ========================================================= */}
+      {/* MOBILE */}
 
       <div className="sm:hidden">
-        {/* ================= SEARCH ================= */}
-
         <div className="p-2.5 pb-2">
           <SearchInput
             inputId={inputId}
@@ -228,9 +208,7 @@ export default function BlogListClient({
           />
         </div>
 
-        {/* ================= RESULT + FILTER ================= */}
-
-        <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] px-2.5 py-2.5">
+        <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] px-2.5 py-2.5">
           <ResultCount
             total={total}
             isPending={isPending}
@@ -271,10 +249,7 @@ function SearchInput({
 }) {
   return (
     <div className="relative w-full">
-      <label
-        htmlFor={inputId}
-        className="sr-only"
-      >
+      <label htmlFor={inputId} className="sr-only">
         Cari artikel
       </label>
 
@@ -282,7 +257,10 @@ function SearchInput({
         size={mobile ? 18 : 17}
         strokeWidth={1.8}
         aria-hidden="true"
-        className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40"
+        className="
+          pointer-events-none absolute left-3.5 top-1/2
+          -translate-y-1/2 text-white/40
+        "
       />
 
       <input
@@ -300,11 +278,22 @@ function SearchInput({
         onBlur={onSubmit}
         placeholder="Cari artikel..."
         autoComplete="off"
-        className={`w-full rounded-xl border border-white/10 bg-white/[0.04] text-white outline-none transition placeholder:text-white/35 focus:border-white/20 focus:bg-white/[0.06] focus:ring-1 focus:ring-white/10 ${
-          mobile
-            ? "py-3 pl-10 pr-4 text-sm"
-            : "py-2.5 pl-10 pr-4 text-sm"
-        }`}
+        className={`
+          w-full rounded-xl
+          border border-white/10
+          bg-white/[0.04]
+          text-white outline-none
+          transition-colors
+          placeholder:text-white/35
+          focus:border-white/25
+          focus:bg-white/[0.06]
+          focus:ring-1 focus:ring-white/10
+          ${
+            mobile
+              ? "py-3 pl-10 pr-4 text-sm"
+              : "py-2.5 pl-10 pr-4 text-sm"
+          }
+        `}
         aria-label="Cari artikel"
       />
     </div>
@@ -329,13 +318,11 @@ function ResultCount({
       className="shrink-0 whitespace-nowrap text-xs text-white/45"
       aria-live="polite"
     >
-      {isPending ? (
-        "Memuat..."
-      ) : mobile ? (
-        `${total} artikel`
-      ) : (
-        `${total} artikel ditemukan`
-      )}
+      {isPending
+        ? "Memuat..."
+        : mobile
+          ? `${total} artikel`
+          : `${total} artikel ditemukan`}
     </div>
   );
 }
@@ -357,22 +344,11 @@ function FilterControls({
   activeCat: string;
   activeCategory?: Cat;
   categoryOpen: boolean;
-
-  /*
-   * Correct React state setter type.
-   *
-   * Supports:
-   * setCategoryOpen(true)
-   * setCategoryOpen(false)
-   * setCategoryOpen((open) => !open)
-   */
   setCategoryOpen: Dispatch<SetStateAction<boolean>>;
-
   updateQuery: (
     key: "q" | "cat",
     value?: string,
   ) => void;
-
   mobile?: boolean;
 }) {
   if (categories.length === 0) {
@@ -381,7 +357,7 @@ function FilterControls({
 
   return (
     <div className="relative flex shrink-0 items-center gap-1">
-      {/* ================= SEMUA ================= */}
+      {/* ALL CATEGORIES */}
 
       <button
         type="button"
@@ -390,15 +366,22 @@ function FilterControls({
           setCategoryOpen(false);
         }}
         aria-pressed={activeCat === "all"}
-        className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus:ring-1 focus:ring-white/20 ${
-          mobile
-            ? "px-3 py-2.5"
-            : "px-3.5 py-2.5"
-        } ${
-          activeCat === "all"
-            ? "bg-white/10 text-white"
-            : "text-white/60 hover:bg-white/5 hover:text-white"
-        }`}
+        className={`
+          inline-flex shrink-0 items-center gap-1.5
+          rounded-xl text-sm font-medium
+          transition-colors
+          focus:outline-none focus:ring-1 focus:ring-white/20
+          ${
+            mobile
+              ? "px-3 py-2.5"
+              : "px-3.5 py-2.5"
+          }
+          ${
+            activeCat === "all"
+              ? "bg-white/10 text-white"
+              : "text-white/60 hover:bg-white/[0.06] hover:text-white"
+          }
+        `}
       >
         <LayoutGrid
           size={mobile ? 16 : 17}
@@ -409,7 +392,7 @@ function FilterControls({
         <span>Semua</span>
       </button>
 
-      {/* ================= KATEGORI ================= */}
+      {/* CATEGORY DROPDOWN */}
 
       <button
         type="button"
@@ -418,15 +401,22 @@ function FilterControls({
         }}
         aria-expanded={categoryOpen}
         aria-haspopup="listbox"
-        className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus:ring-1 focus:ring-white/20 ${
-          mobile
-            ? "max-w-[125px] px-3 py-2.5"
-            : "max-w-[170px] px-3.5 py-2.5"
-        } ${
-          activeCat !== "all"
-            ? "bg-white/10 text-white"
-            : "text-white/60 hover:bg-white/5 hover:text-white"
-        }`}
+        className={`
+          inline-flex shrink-0 items-center gap-1.5
+          rounded-xl text-sm font-medium
+          transition-colors
+          focus:outline-none focus:ring-1 focus:ring-white/20
+          ${
+            mobile
+              ? "max-w-[125px] px-3 py-2.5"
+              : "max-w-[170px] px-3.5 py-2.5"
+          }
+          ${
+            activeCat !== "all"
+              ? "bg-white/10 text-white"
+              : "text-white/60 hover:bg-white/[0.06] hover:text-white"
+          }
+        `}
       >
         <span className="truncate">
           {activeCategory?.name ?? "Kategori"}
@@ -435,29 +425,33 @@ function FilterControls({
         <ChevronDown
           size={15}
           strokeWidth={1.8}
-          className={`shrink-0 transition-transform ${
-            categoryOpen
-              ? "rotate-180"
-              : ""
-          }`}
+          className={`
+            shrink-0 transition-transform
+            ${categoryOpen ? "rotate-180" : ""}
+          `}
           aria-hidden="true"
         />
       </button>
 
-      {/* ================= DROPDOWN ================= */}
+      {/* DROPDOWN MENU */}
 
       {categoryOpen && (
         <div
           role="listbox"
           aria-label="Pilih kategori artikel"
-          className={`absolute right-0 top-[calc(100%+8px)] z-50 max-h-[320px] min-w-[190px] max-w-[280px] overflow-y-auto rounded-xl border border-white/10 bg-[#0C121B] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl ${
-            mobile
-              ? "max-w-[230px]"
-              : ""
-          }`}
+          className={`
+            absolute right-0 top-[calc(100%+8px)] z-50
+            max-h-[320px] min-w-[190px] max-w-[280px]
+            overflow-y-auto rounded-xl
+            border border-white/10
+            bg-neutral-950
+            p-1.5
+            shadow-[0_16px_40px_rgba(0,0,0,0.55)]
+            ${
+              mobile ? "max-w-[230px]" : ""
+            }
+          `}
         >
-          {/* ================= SEMUA ================= */}
-
           <CategoryOption
             label="Semua"
             active={activeCat === "all"}
@@ -467,22 +461,15 @@ function FilterControls({
             }}
           />
 
-          {/* ================= CATEGORIES ================= */}
-
           {categories.map((category) => (
             <CategoryOption
               key={category.id}
               label={category.name}
               active={
-                activeCat ===
-                category.slug.toLowerCase()
+                activeCat === category.slug.toLowerCase()
               }
               onClick={() => {
-                updateQuery(
-                  "cat",
-                  category.slug,
-                );
-
+                updateQuery("cat", category.slug);
                 setCategoryOpen(false);
               }}
             />
@@ -512,15 +499,18 @@ function CategoryOption({
       role="option"
       aria-selected={active}
       onClick={onClick}
-      className={`flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
-        active
-          ? "bg-white/10 text-white"
-          : "text-white/60 hover:bg-white/5 hover:text-white"
-      }`}
+      className={`
+        flex w-full items-center rounded-lg
+        px-3 py-2.5 text-left text-sm
+        transition-colors
+        ${
+          active
+            ? "bg-white/10 text-white"
+            : "text-white/60 hover:bg-white/[0.06] hover:text-white"
+        }
+      `}
     >
-      <span className="truncate">
-        {label}
-      </span>
+      <span className="truncate">{label}</span>
     </button>
   );
 }

@@ -1,32 +1,39 @@
+
 "use server";
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import path from "path";
-import crypto from "crypto";
 import { z } from "zod";
-import { supabase } from "@/lib/supabase";
+
 import {
   deriveCategory,
   normalizeTags,
   type CategoryValue,
 } from "@/lib/categories";
 
-/* ========= Constants ========= */
-const ALLOWED_MIME = new Set(["image/jpeg", "image/png"]);
-const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png"]);
-const MAX_BYTES = 2 * 1024 * 1024; // 2MB per file
-const MAX_FILES = 12; // max 12 files
-const MAX_TOTAL = 4 * 1024 * 1024; // 4MB
+/* =======================================================
+   Constants
+   ======================================================= */
 
-/* ========= Small helpers ========= */
-const ext = (name: string) => path.extname(name || "").toLowerCase();
-const isAllowed = (f: File) =>
-  !!f &&
-  !!f.name &&
-  f.size > 0 &&
-  ALLOWED_MIME.has((f.type || "").toLowerCase()) &&
-  ALLOWED_EXT.has(ext(f.name));
+const MAX_FILES = 10;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+const ALLOWED_MIME = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+const ALLOWED_EXT = new Set([
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+]);
+
+/* =======================================================
+   Helpers
+   ======================================================= */
 
 const slugify = (input?: string) =>
   (input ?? "")
@@ -35,165 +42,233 @@ const slugify = (input?: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-const toNull = (v?: string | null) => {
-  const s = (v ?? "").trim();
-  return s.length ? s : null;
+const toNull = (value?: string | null) => {
+  const result = (value ?? "").trim();
+  return result.length ? result : null;
 };
 
 const fixUrl = (url?: string) => {
-  if (!url) return "";
-  if (url.startsWith("http")) return url;
-  return `https://${url}`;
-};
+  const value = (url ?? "").trim();
 
-const csvToArray = (v?: string | null) =>
-  (v ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+  if (!value) return "";
 
-/** clamp length helper */
-const clampLen = (s: string, max: number) =>
-  s.length > max ? s.slice(0, max) : s;
-
-async function saveImages(slug: string, files: File[]) {
-  const out: string[] = [];
-  if (!files.length) return out;
-
-  const validFiles = files.filter(isAllowed);
-  if (!validFiles.length) return out;
-
-  let i = 0;
-
-  for (const file of validFiles) {
-    if (file.size > MAX_BYTES) {
-      throw new Error(`"${file.name}" > 8MB`);
-    }
-
-    const buffer = Buffer.from(await file.arrayBuffer());
-
-    const hash = crypto
-      .createHash("sha256")
-      .update(buffer)
-      .digest("hex")
-      .slice(0, 8);
-
-    const filename = `${(++i)
-      .toString()
-      .padStart(2, "0")}-${hash}${ext(file.name)}`;
-
-    const filePath = `${slug}/${filename}`;
-
-    // ✅ Upload ke Supabase
-    const { error } = await supabase.storage
-      .from("projects")
-      .upload(filePath, buffer, {
-        contentType: file.type,
-        upsert: true, // ✅ penting
-      });
-
-    if (error) {
-      throw new Error("Upload gagal: " + error.message);
-    }
-
-    // ✅ Ambil public URL
-    const { data } = supabase.storage.from("projects").getPublicUrl(filePath);
-
-    if (!data?.publicUrl) {
-      throw new Error("Gagal mendapatkan public URL");
-    }
-
-    out.push(data.publicUrl);
+  if (/^https?:\/\//i.test(value)) {
+    return value;
   }
 
-  return out;
+  return `https://${value}`;
+};
+
+const csvToArray = (value?: string | null) =>
+  (value ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+const clampLen = (value: string, max: number) =>
+  value.length > max ? value.slice(0, max) : value;
+
+function isValidImageUrl(value: string) {
+  try {
+    const url = new URL(value);
+
+    return (
+      ["https:", "http:"].includes(url.protocol) &&
+      Boolean(url.hostname)
+    );
+  } catch {
+    return false;
+  }
 }
 
-/* ========= Zod schema ========= */
+/* =======================================================
+   Image payload validation
+   ======================================================= */
+
+const ImagePayloadSchema = z
+  .object({
+    images: z
+      .array(
+        z
+          .string()
+          .url("URL gambar tidak valid.")
+          .refine(isValidImageUrl, "URL gambar harus HTTP/HTTPS."),
+      )
+      .max(MAX_FILES, `Maksimal ${MAX_FILES} gambar.`),
+
+    thumbnail: z
+      .string()
+      .url("URL thumbnail tidak valid.")
+      .refine(isValidImageUrl, "URL thumbnail harus HTTP/HTTPS.")
+      .nullable(),
+  })
+  .refine(
+    (data) =>
+      data.thumbnail === null ||
+      data.images.includes(data.thumbnail),
+    {
+      message: "Thumbnail harus berasal dari daftar gambar project.",
+    },
+  )
+  .refine(
+    (data) => new Set(data.images).size === data.images.length,
+    {
+      message: "Terdapat gambar duplikat.",
+    },
+  );
+
+function parseImagePayload(raw: FormDataEntryValue | null) {
+  if (raw === null) {
+    return null;
+  }
+
+  if (typeof raw !== "string" || !raw.trim()) {
+    throw new Error("Data gambar tidak valid.");
+  }
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error("Format data gambar tidak valid.");
+  }
+
+  const result = ImagePayloadSchema.safeParse(parsed);
+
+  if (!result.success) {
+    throw new Error(
+      result.error.issues[0]?.message ?? "Validasi gambar gagal.",
+    );
+  }
+
+  return result.data;
+}
+
+/* =======================================================
+   Project validation schema
+   ======================================================= */
+
 const BaseSchema = z.object({
   title: z.string().min(2, "Title minimal 2 karakter"),
+
   slug: z
     .string()
-    .min(2)
+    .min(2, "Slug minimal 2 karakter")
     .regex(/^[a-z0-9-]+$/, "Gunakan lowercase-angka-minus"),
-  description: z.string().min(2),
+
+  description: z.string().min(2, "Description minimal 2 karakter"),
+
   content: z.string().optional(),
+
   tags: z.string().optional(),
-  published: z.string().optional(), // "on"
+
+  published: z.string().optional(),
+
   category: z
     .enum(["programming", "uiux", "graphic", "marketing"])
     .optional()
-    .or(z.literal("")), // kosong = biar auto-derive
+    .or(z.literal("")),
 
-  // === SEO fields (semua opsional) ===
   metaTitle: z
     .string()
     .max(70, "Meta title maksimal 70 karakter")
     .optional()
     .or(z.literal("")),
+
   metaDescription: z
     .string()
     .max(160, "Meta description maksimal 160 karakter")
     .optional()
     .or(z.literal("")),
-  metaKeywords: z.string().optional().or(z.literal("")), // CSV
+
+  metaKeywords: z.string().optional().or(z.literal("")),
+
   canonicalUrl: z
     .string()
     .optional()
-    .refine((val) => !val || val === "" || /^https?:\/\/.+/.test(val), {
-      message: "Canonical harus URL valid",
-    }),
+    .refine(
+      (value) =>
+        !value ||
+        value === "" ||
+        /^https?:\/\/.+/i.test(value),
+      {
+        message: "Canonical harus URL valid.",
+      },
+    ),
+
   ogImage: z
     .string()
     .optional()
-    .refine((val) => !val || val === "" || /^https?:\/\/.+/.test(val), {
-      message: "OG Image harus URL valid",
-    }),
+    .refine(
+      (value) =>
+        !value ||
+        value === "" ||
+        /^https?:\/\/.+/i.test(value),
+      {
+        message: "OG Image harus URL valid.",
+      },
+    ),
 });
 
-/* ========= Actions ========= */
+/* =======================================================
+   Toggle publish
+   ======================================================= */
 
 export async function togglePublish(formData: FormData) {
-  const id = formData.get("id") as string;
-  const to = formData.get("published") === "true";
+  const id = String(formData.get("id") ?? "");
+  const published = formData.get("published") === "true";
 
-  const p = await prisma.project.findUnique({ where: { id } });
-  if (!p) throw new Error("Project tidak ditemukan");
+  if (!id) {
+    throw new Error("ID project tidak ditemukan.");
+  }
 
-  const data: { published: boolean; publishedAt?: Date | null } = {
-    published: to,
-  };
+  const project = await prisma.project.findUnique({
+    where: { id },
+  });
 
-  if (to && !p.publishedAt) {
-    data.publishedAt = new Date();
+  if (!project) {
+    throw new Error("Project tidak ditemukan.");
   }
 
   await prisma.project.update({
     where: { id },
-    data,
+    data: {
+      published,
+      publishedAt:
+        published && !project.publishedAt
+          ? new Date()
+          : project.publishedAt,
+    },
   });
 
   revalidatePath("/admin/projects");
   revalidatePath("/portfolio");
-  revalidatePath(`/portfolio/${p.slug}`);
+  revalidatePath(`/portfolio/${project.slug}`);
   revalidatePath("/sitemap.xml");
   revalidatePath("/robots.txt");
 }
 
+/* =======================================================
+   Delete project
+   ======================================================= */
+
 export async function deleteProject(formData: FormData) {
-  const id = formData.get("id") as string;
+  const id = String(formData.get("id") ?? "");
 
   if (!id) {
-    throw new Error("ID tidak ditemukan");
+    throw new Error("ID project tidak ditemukan.");
   }
 
-  const p = await prisma.project.findUnique({
+  const project = await prisma.project.findUnique({
     where: { id },
-    select: { slug: true },
+    select: {
+      slug: true,
+    },
   });
 
-  if (!p) {
-    throw new Error("Project tidak ditemukan");
+  if (!project) {
+    throw new Error("Project tidak ditemukan.");
   }
 
   await prisma.project.delete({
@@ -203,50 +278,82 @@ export async function deleteProject(formData: FormData) {
   revalidatePath("/admin/projects");
   revalidatePath("/portfolio");
 
-  if (p.slug) {
-    revalidatePath(`/portfolio/${p.slug}`);
+  if (project.slug) {
+    revalidatePath(`/portfolio/${project.slug}`);
   }
 
   revalidatePath("/sitemap.xml");
   revalidatePath("/robots.txt");
+
+  // File Supabase Storage tidak dihapus otomatis.
+  // Pastikan file tidak digunakan project lain sebelum menghapusnya.
 }
 
-export async function upsertProject(form: FormData) {
-  const id = String(form.get("id") ?? "");
-  const titleRaw = String(form.get("title") ?? "").trim();
-  const slugInput = String(form.get("slug") ?? "").trim();
-  const description = String(form.get("description") ?? "").trim();
-  const content = String(form.get("content") ?? "");
-  const tagsInput = String(form.get("tags") ?? "");
+/* =======================================================
+   Create / Update project
+   ======================================================= */
 
-  // ✅ ambil dari hidden input (hasil upload client)
-  const imagesRaw = form.get("images") as string;
+export async function upsertProject(formData: FormData) {
+  const id = String(formData.get("id") ?? "").trim();
 
-  let images: string[] = [];
-  let thumbnail: string | null = null;
+  const titleRaw = String(formData.get("title") ?? "").trim();
+  const slugInput = String(formData.get("slug") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const content = String(formData.get("content") ?? "");
+  const tagsInput = String(formData.get("tags") ?? "");
 
-  if (imagesRaw) {
-    const parsed = JSON.parse(imagesRaw);
+  const publishedOn = String(formData.get("published") ?? "");
 
-    images = parsed.images || [];
-    thumbnail = parsed.thumbnail || null;
-  }
+  const categoryRaw = String(
+    formData.get("category") ?? "",
+  ).toLowerCase();
 
-  const publishedOn = String(form.get("published") ?? "");
-  const categoryRaw =
-    (form.get("category") as string | null)?.toLowerCase() ?? "";
+  /* -----------------------------------------------
+     Image payload
+     ----------------------------------------------- */
 
-  // SEO
-  const metaTitleRaw = String(form.get("metaTitle") ?? "");
-  const metaDescriptionRaw = String(form.get("metaDescription") ?? "");
-  const metaKeywordsCSV = String(form.get("metaKeywords") ?? "");
-  const canonicalUrlRaw = String(form.get("canonicalUrl") ?? "");
-  const ogImageRaw = String(form.get("ogImage") ?? "");
+  const imagePayload = parseImagePayload(
+    formData.get("images"),
+  );
+
+  /* -----------------------------------------------
+     SEO fields
+     ----------------------------------------------- */
+
+  const metaTitleRaw = String(
+    formData.get("metaTitle") ?? "",
+  );
+
+  const metaDescriptionRaw = String(
+    formData.get("metaDescription") ?? "",
+  );
+
+  const metaKeywordsCSV = String(
+    formData.get("metaKeywords") ?? "",
+  );
+
+  const canonicalUrlRaw = String(
+    formData.get("canonicalUrl") ?? "",
+  );
+
+  const ogImageRaw = String(
+    formData.get("ogImage") ?? "",
+  );
+
+  /* -----------------------------------------------
+     Slug
+     ----------------------------------------------- */
 
   const slug = slugify(slugInput || titleRaw);
-  if (!titleRaw || !slug) throw new Error("Title & slug wajib diisi.");
 
-  // VALIDASI
+  if (!titleRaw || !slug) {
+    throw new Error("Title dan slug wajib diisi.");
+  }
+
+  /* -----------------------------------------------
+     Validate project data
+     ----------------------------------------------- */
+
   const parsed = BaseSchema.safeParse({
     title: titleRaw,
     slug,
@@ -263,12 +370,18 @@ export async function upsertProject(form: FormData) {
   });
 
   if (!parsed.success) {
-    throw new Error(parsed.error.issues?.[0]?.message || "Invalid data");
+    throw new Error(
+      parsed.error.issues[0]?.message ?? "Data project tidak valid.",
+    );
   }
+
+  /* -----------------------------------------------
+     Normalize fields
+     ----------------------------------------------- */
 
   const tags = normalizeTags(tagsInput);
 
-  const allowed = new Set<CategoryValue>([
+  const allowedCategories = new Set<CategoryValue>([
     "programming",
     "uiux",
     "graphic",
@@ -276,7 +389,7 @@ export async function upsertProject(form: FormData) {
   ]);
 
   const pickedCategory =
-    categoryRaw && allowed.has(categoryRaw as CategoryValue)
+    categoryRaw && allowedCategories.has(categoryRaw as CategoryValue)
       ? (categoryRaw as CategoryValue)
       : undefined;
 
@@ -289,44 +402,79 @@ export async function upsertProject(form: FormData) {
     }) as CategoryValue | undefined);
 
   const metaTitle = toNull(clampLen(metaTitleRaw, 70));
-  const metaDescription = toNull(clampLen(metaDescriptionRaw, 160));
+
+  const metaDescription = toNull(
+    clampLen(metaDescriptionRaw, 160),
+  );
+
   const metaKeywords = csvToArray(metaKeywordsCSV);
-  const canonicalUrl = toNull(canonicalUrlRaw);
-  const ogImage = toNull(ogImageRaw);
 
-  // ================= UPDATE =================
+  const canonicalUrl = toNull(fixUrl(canonicalUrlRaw));
+  const ogImage = toNull(fixUrl(ogImageRaw));
+
+  const nowPublish = Boolean(publishedOn);
+
+  /* =====================================================
+     UPDATE
+     ===================================================== */
+
   if (id) {
-    const existing = await prisma.project.findUnique({ where: { id } });
-    if (!existing) throw new Error("Project tidak ditemukan.");
+    const existing = await prisma.project.findUnique({
+      where: { id },
+    });
 
-    const prevImages = Array.isArray(existing.images)
+    if (!existing) {
+      throw new Error("Project tidak ditemukan.");
+    }
+
+    const previousImages = Array.isArray(existing.images)
       ? (existing.images as string[])
       : [];
 
-    const mergedImages = images.length
-      ? [...prevImages, ...images]
-      : prevImages;
+    /*
+     * ProjectUpload mengirim daftar gambar lengkap.
+     * Jika field images tidak dikirim oleh form lama,
+     * pertahankan gambar yang sudah tersimpan.
+     *
+     * Jika field dikirim sebagai array kosong,
+     * berarti pengguna memang menghapus semua gambar.
+     */
+
+    const updatedImages =
+      imagePayload?.images ?? previousImages;
+
+    const requestedThumbnail =
+      imagePayload?.thumbnail ?? null;
 
     const thumbnailUrl =
-      thumbnail ?? existing.thumbnailUrl ?? mergedImages[0] ?? null;
+      requestedThumbnail &&
+      updatedImages.includes(requestedThumbnail)
+        ? requestedThumbnail
+        : updatedImages[0] ?? null;
 
-    const nowPublish = Boolean(publishedOn);
-    const setPublishedAt =
-      nowPublish && !existing.publishedAt ? new Date() : existing.publishedAt;
+    const publishedAt =
+      nowPublish && !existing.publishedAt
+        ? new Date()
+        : existing.publishedAt;
 
     const updated = await prisma.project.update({
       where: { id },
+
       data: {
         title: titleRaw,
         slug,
         description,
         content,
         tags,
-        images: mergedImages,
+
+        images: updatedImages,
         thumbnailUrl,
+
         category: category ?? null,
+
         published: nowPublish,
-        publishedAt: setPublishedAt,
+        publishedAt,
+
         metaTitle,
         metaDescription,
         metaKeywords,
@@ -343,25 +491,40 @@ export async function upsertProject(form: FormData) {
       revalidatePath(`/portfolio/${existing.slug}`);
     }
 
+    revalidatePath("/sitemap.xml");
+    revalidatePath("/robots.txt");
+
     return;
   }
 
-  // ================= CREATE =================
+  /* =====================================================
+     CREATE
+     ===================================================== */
 
-  const thumbnailUrl = thumbnail ?? images[0] ?? null;
+  const images = imagePayload?.images ?? [];
 
-  await prisma.project.create({
+  const thumbnailUrl =
+    imagePayload?.thumbnail &&
+    images.includes(imagePayload.thumbnail)
+      ? imagePayload.thumbnail
+      : images[0] ?? null;
+
+  const created = await prisma.project.create({
     data: {
       title: titleRaw,
       slug,
       description,
       content,
       tags,
+
       images,
       thumbnailUrl,
+
       category: category ?? null,
-      published: Boolean(publishedOn),
-      publishedAt: Boolean(publishedOn) ? new Date() : null,
+
+      published: nowPublish,
+      publishedAt: nowPublish ? new Date() : null,
+
       metaTitle,
       metaDescription,
       metaKeywords,
@@ -372,5 +535,7 @@ export async function upsertProject(form: FormData) {
 
   revalidatePath("/admin/projects");
   revalidatePath("/portfolio");
-  revalidatePath(`/portfolio/${slug}`);
+  revalidatePath(`/portfolio/${created.slug}`);
+  revalidatePath("/sitemap.xml");
+  revalidatePath("/robots.txt");
 }
