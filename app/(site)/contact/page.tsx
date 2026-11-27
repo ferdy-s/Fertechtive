@@ -108,7 +108,7 @@ export default function Page() {
       contactPoint: {
         "@type": "ContactPoint",
         contactType: "Customer Support",
-        email: "ferdysalsabilla87@gmail.com",
+        email: "fertechtive@gmail.com",
         availableLanguage: ["Indonesian", "English"],
       },
     },

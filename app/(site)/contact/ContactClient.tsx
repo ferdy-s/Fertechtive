@@ -1,8 +1,64 @@
+
 "use client";
 
-import { useState } from "react";
-import { Instagram, Github, Mail } from "lucide-react";
-import { FaTiktok, FaFacebook, FaWhatsapp, FaLinkedin } from "react-icons/fa";
+import { useState, type FormEvent } from "react";
+import {
+  ArrowUpRight,
+  Instagram,
+  Github,
+  Mail,
+  MessageCircle,
+  Send,
+  ArrowRight,
+} from "lucide-react";
+import {
+  FaTiktok,
+  FaFacebook,
+  FaWhatsapp,
+  FaLinkedin,
+} from "react-icons/fa";
+
+const PHONE_NUMBER = "6282134027993";
+
+const EMAIL = "fertechtive@gmail.com";
+
+const SOCIAL_LINKS = [
+  {
+    label: "Instagram",
+    href: "https://www.instagram.com/fertechtive",
+    icon: Instagram,
+  },
+  {
+    label: "Facebook",
+    href: "https://www.facebook.com/ferdy.salsabilla.520",
+    icon: FaFacebook,
+  },
+  {
+    label: "WhatsApp",
+    href: `https://wa.me/${PHONE_NUMBER}`,
+    icon: FaWhatsapp,
+  },
+  {
+    label: "TikTok",
+    href: "https://www.tiktok.com/@fertechtive",
+    icon: FaTiktok,
+  },
+  {
+    label: "GitHub",
+    href: "https://github.com/ferdy-s",
+    icon: Github,
+  },
+  {
+    label: "LinkedIn",
+    href: "https://www.linkedin.com/in/ferdy-salsabilla-171004252/",
+    icon: FaLinkedin,
+  },
+  {
+    label: "Email",
+    href: `mailto:${EMAIL}`,
+    icon: Mail,
+  },
+];
 
 export default function ContactPage() {
   const [name, setName] = useState("");
@@ -10,276 +66,300 @@ export default function ContactPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  const phoneNumber = "6282134027993";
+  const sendToWhatsApp = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
 
-  const sendToWhatsApp = () => {
-    if (!name || !email || !message) {
-      setError("Harap isi semua field sebelum mengirim pesan.");
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedMessage = message.trim();
+
+    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
+      setError("Lengkapi nama, email, dan pesan terlebih dahulu.");
+      return;
+    }
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(trimmedEmail)) {
+      setError("Masukkan alamat email yang valid.");
       return;
     }
 
     setError("");
 
-    const text = `Halo, saya menghubungi Anda melalui website Fertechtive.%0A%0A
-Nama: ${name}%0A
-Email: ${email}%0A%0A
-Pesan:%0A${message}`;
+    const whatsappMessage = [
+      "Halo, saya menghubungi Anda melalui website Fertechtive.",
+      "",
+      `Nama: ${trimmedName}`,
+      `Email: ${trimmedEmail}`,
+      "",
+      "Pesan:",
+      trimmedMessage,
+    ].join("\n");
 
-    window.open(`https://wa.me/${phoneNumber}?text=${text}`, "_blank");
+    const whatsappUrl = `https://wa.me/${PHONE_NUMBER}?text=${encodeURIComponent(
+      whatsappMessage
+    )}`;
+
+    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
   };
 
   return (
-    <section className="relative w-full">
-      {/* SAFE OFFSET FROM FLOATING NAVBAR */}
-      <div className="h-28 sm:h-32 lg:h-44" />
+    <section className="relative min-h-screen overflow-hidden bg-[#090909] text-white">
+      {/* BACKGROUND DECORATION */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <div className="absolute -top-40 left-1/2 h-[420px] w-[700px] -translate-x-1/2 rounded-full bg-white/[0.025] blur-[140px]" />
+        <div className="absolute right-0 top-[35%] h-72 w-72 rounded-full bg-white/[0.015] blur-[120px]" />
+      </div>
 
-      {/* CONTACT CONTENT */}
-      <div className="px-4 pb-20">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-16 items-start">
-          {/* LEFT SIDE */}
-          <div className="lg:col-span-5 space-y-10">
-            <div className="space-y-4">
-              <h1 className="text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
-                Kontak{" "}
-                <span className="font-bold underline decoration-white/20 underline-offset-8">
-                  Ferdy.S
-                </span>
-              </h1>
-              <div className="space-y-4 max-w-ld">
-                <p className="mt-5 text-[15px] md:text-[17px] lg:text-[14px] text-white/80 leading-relaxed max-w-2xl">
-                  Silakan isi formulir di bawah ini untuk menghubungi saya
-                  secara langsung. Setiap pesan yang Anda kirimkan akan
-                  diteruskan secara otomatis ke WhatsApp pribadi Ferdy, sehingga
-                  saya dapat merespons dengan cepat dan efisien.
-                </p>
+      {/* CONTENT */}
+      <div className="relative mx-auto w-full max-w-[1600px] px-5 pb-20 pt-28 sm:px-8 sm:pt-32 lg:px-12 lg:pb-28 lg:pt-40 xl:px-16">
 
-                <p className="mt-5 text-[15px] md:text-[17px] lg:text-[14px] text-white/80 leading-relaxed max-w-2xl">
-                  Jangan ragu untuk menyampaikan pertanyaan, diskusi proyek,
-                  peluang kolaborasi, maupun kerja sama profesional lainnya.
-                  Saya terbuka untuk komunikasi yang jelas, terarah, dan
-                  memberikan nilai bagi kedua belah pihak.
-                </p>
+        {/* MAIN GRID */}
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12 xl:gap-16">
+          {/* LEFT INFORMATION */}
+          <div className="space-y-10 lg:col-span-5">
+            {/* INTRO */}
+            <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-6 sm:p-8">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/35">
+                A little introduction
+              </span>
+
+              <h2 className="mt-4 text-xl font-semibold tracking-tight sm:text-2xl">
+                Terhubung dengan saya.
+              </h2>
+
+              <p className="mt-4 text-sm leading-7 text-white/55">
+                Saya Ferdy Salsabilla, seorang Full Stack Developer
+                dengan ketertarikan pada teknologi, pengembangan
+                perangkat lunak, dan desain digital.
+              </p>
+
+              <p className="mt-3 text-sm leading-7 text-white/55">
+                Jika ada hal yang ingin didiskusikan, pertanyaan,
+                ide, atau peluang kerja sama, silakan kirimkan pesan
+                melalui formulir ini.
+              </p>
+            </div>
+
+            {/* DIRECT CONTACT */}
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-white/40">
+                Informasi Kontak
+              </h2>
+
+              <div className="mt-5 space-y-3">
+                <a
+                  href={`mailto:${EMAIL}`}
+                  className="group flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.02] p-4 transition hover:border-white/25 hover:bg-white/[0.045]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
+                      <Mail className="h-4 w-4 text-white/65" />
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="text-xs text-white/40">Email</p>
+                      <p className="mt-1 truncate text-sm font-medium text-white/85">
+                        {EMAIL}
+                      </p>
+                    </div>
+                  </div>
+
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-white/35 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white" />
+                </a>
+
+                <a
+                  href={`https://wa.me/${PHONE_NUMBER}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.02] p-4 transition hover:border-white/25 hover:bg-white/[0.045]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
+                      <FaWhatsapp className="h-4 w-4 text-white/65" />
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-white/40">WhatsApp</p>
+                      <p className="mt-1 text-sm font-medium text-white/85">
+                        +62 821-3402-7993
+                      </p>
+                    </div>
+                  </div>
+
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-white/35 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white" />
+                </a>
               </div>
             </div>
 
-            <div className="space-y-4">
-              <button
-                className="
-  inline-flex items-center
-  rounded-full
-  border border-white/20
-  bg-gradient-to-r
-  from-zinc-200/90 via-zinc-100 to-zinc-300
-  px-4 py-1.5
-  text-[12px]
-  font-semibold
-  uppercase
-  tracking-wider
-  text-black
-  backdrop-blur
-  shadow-[0_4px_12px_rgba(255,255,255,0.12)]
-  transition
-  hover:shadow-[0_6px_18px_rgba(255,255,255,0.2)]
-"
-              >
-                Media Sosial
-              </button>
+            {/* SOCIAL MEDIA */}
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-white/40">
+                Temukan Saya
+              </h2>
 
-              <div className="flex flex-wrap gap-3">
-                <a
-                  href="https://www.instagram.com/fertechtive"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 hover:border-white/40 transition text-sm"
-                >
-                  <Instagram size={16} />
-                  Instagram
-                </a>
-                <a
-                  href="https://www.facebook.com/ferdy.salsabilla.520"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 hover:border-white/40 transition text-sm"
-                >
-                  <FaFacebook size={16} />
-                  Facebook
-                </a>
+              <p className="mt-3 max-w-md text-sm leading-6 text-white/45">
+                Ikuti aktivitas, eksplorasi, dan karya terbaru
+                melalui platform berikut.
+              </p>
 
-                <a
-                  href="https://wa.me/6282134027993"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 hover:border-white/40 transition text-sm"
-                >
-                  <FaWhatsapp size={16} />
-                  WhatsApp
-                </a>
-                <a
-                  href="https://www.tiktok.com/@fertechtive"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 hover:border-white/40 transition text-sm"
-                >
-                  <FaTiktok size={16} />
-                  TikTok
-                </a>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {SOCIAL_LINKS.map((social) => {
+                  const Icon = social.icon;
 
-                <a
-                  href="https://github.com/ferdy-s"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 hover:border-white/40 transition text-sm"
-                >
-                  <Github size={16} />
-                  GitHub
-                </a>
-
-                <a
-                  href="mailto:ferdysalsabilla87@gmail.com"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 hover:border-white/40 transition text-sm"
-                >
-                  <Mail size={16} />
-                  Email
-                </a>
-
-                <a
-                  href="https://www.linkedin.com/in/ferdy-salsabilla-171004252/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 hover:border-white/40 transition text-sm"
-                >
-                  <FaLinkedin size={16} />
-                  LinkedIn
-                </a>
+                  return (
+                    <a
+                      key={social.label}
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={social.label}
+                      className="group inline-flex h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.025] px-3.5 text-xs font-medium text-white/60 transition hover:border-white/30 hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {social.label}
+                      <ArrowUpRight className="h-3 w-3 opacity-35 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100" />
+                    </a>
+                  );
+                })}
               </div>
             </div>
           </div>
 
-          {/* RIGHT SIDE FORM */}
+          {/* RIGHT CONTACT FORM */}
           <div className="lg:col-span-7">
-            <div className="relative overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-br from-zinc-200/10 via-white/5 to-zinc-300/10 backdrop-blur-xl p-6 sm:p-8 lg:p-10 shadow-[0_10px_40px_rgba(255,255,255,0.05)]">
-              <div className="space-y-9">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 sm:p-8 lg:p-10">
+              <div className="mb-8 flex items-start justify-between gap-4">
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/35">
+                    Contact Form
+                  </span>
+
+                  <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">
+                    Kirim pesan
+                  </h2>
+
+                  <p className="mt-2 text-sm leading-6 text-white/45">
+                    Ceritakan apa yang ingin Anda diskusikan.
+                  </p>
+                </div>
+
+                <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] sm:flex">
+                  <MessageCircle className="h-5 w-5 text-white/65" />
+                </div>
+              </div>
+
+              <form onSubmit={sendToWhatsApp} className="space-y-6">
                 {/* NAME + EMAIL */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  {/* NAME */}
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <label className="text-sm text-zinc-300">Nama</label>
+                    <label
+                      htmlFor="contact-name"
+                      className="text-sm font-medium text-white/75"
+                    >
+                      Nama lengkap
+                    </label>
 
                     <input
+                      id="contact-name"
+                      type="text"
+                      autoComplete="name"
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Nama lengkap"
-                      className="
-            w-full
-            rounded-lg
-            bg-white/5
-            border border-white/20
-            px-4 py-3
-            text-sm
-            text-white
-            placeholder:text-zinc-400
-            backdrop-blur
-            transition
-            focus:outline-none
-            focus:border-zinc-300
-            focus:ring-1
-            focus:ring-zinc-300/40
-            hover:border-white/40
-            "
+                      onChange={(event) => {
+                        setName(event.target.value);
+                        setError("");
+                      }}
+                      placeholder="Masukkan nama Anda"
+                      required
+                      maxLength={100}
+                      className="h-12 w-full rounded-xl border border-white/10 bg-[#111111] px-4 text-sm text-white outline-none transition placeholder:text-white/25 hover:border-white/20 focus:border-white/40 focus:ring-2 focus:ring-white/10"
                     />
                   </div>
 
-                  {/* EMAIL */}
                   <div className="space-y-2">
-                    <label className="text-sm text-zinc-300">Email</label>
+                    <label
+                      htmlFor="contact-email"
+                      className="text-sm font-medium text-white/75"
+                    >
+                      Alamat email
+                    </label>
 
                     <input
+                      id="contact-email"
                       type="email"
+                      autoComplete="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="email@email.com"
-                      className="
-            w-full
-            rounded-lg
-            bg-white/5
-            border border-white/20
-            px-4 py-3
-            text-sm
-            text-white
-            placeholder:text-zinc-400
-            backdrop-blur
-            transition
-            focus:outline-none
-            focus:border-zinc-300
-            focus:ring-1
-            focus:ring-zinc-300/40
-            hover:border-white/40
-            "
+                      onChange={(event) => {
+                        setEmail(event.target.value);
+                        setError("");
+                      }}
+                      placeholder="nama@email.com"
+                      required
+                      maxLength={254}
+                      className="h-12 w-full rounded-xl border border-white/10 bg-[#111111] px-4 text-sm text-white outline-none transition placeholder:text-white/25 hover:border-white/20 focus:border-white/40 focus:ring-2 focus:ring-white/10"
                     />
                   </div>
                 </div>
 
                 {/* MESSAGE */}
                 <div className="space-y-2">
-                  <label className="text-sm text-zinc-300">Pesan</label>
+                  <label
+                    htmlFor="contact-message"
+                    className="text-sm font-medium text-white/75"
+                  >
+                    Pesan
+                  </label>
 
                   <textarea
-                    rows={5}
+                    id="contact-message"
+                    rows={7}
                     value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Tulis pesan Anda..."
-                    className="
-          w-full
-          rounded-lg
-          bg-white/5
-          border border-white/20
-          px-4 py-3
-          text-sm
-          text-white
-          placeholder:text-zinc-400
-          backdrop-blur
-          resize-none
-          transition
-          focus:outline-none
-          focus:border-zinc-300
-          focus:ring-1
-          focus:ring-zinc-300/40
-          hover:border-white/40
-          "
+                    onChange={(event) => {
+                      setMessage(event.target.value);
+                      setError("");
+                    }}
+                    placeholder="Tuliskan pertanyaan, ide, atau hal yang ingin didiskusikan..."
+                    required
+                    maxLength={3000}
+                    className="w-full resize-y rounded-xl border border-white/10 bg-[#111111] px-4 py-3.5 text-sm leading-7 text-white outline-none transition placeholder:text-white/25 hover:border-white/20 focus:border-white/40 focus:ring-2 focus:ring-white/10"
                   />
+
+                  <div className="flex justify-end">
+                    <span className="text-[11px] tabular-nums text-white/30">
+                      {message.length}/3000
+                    </span>
+                  </div>
                 </div>
 
-                {/* BUTTON */}
+                {/* ERROR MESSAGE */}
                 {error && (
-                  <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-red-400/20 bg-red-500/[0.07] px-4 py-3 text-sm text-red-300"
+                  >
                     {error}
                   </div>
                 )}
+
+                {/* SUBMIT */}
                 <button
-                  onClick={sendToWhatsApp}
-                  className="
-        group
-        relative
-        w-full
-        rounded-lg
-        bg-gradient-to-r
-        from-zinc-200
-        via-zinc-300
-        to-zinc-400
-        py-3.5
-        text-sm
-        font-semibold
-        text-black
-        transition-all
-        duration-300
-        hover:scale-[1.02]
-        hover:shadow-[0_8px_25px_rgba(255,255,255,0.15)]
-        active:scale-[0.98]
-        "
+                  type="submit"
+                  className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-semibold text-black transition hover:bg-white/85 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#090909]"
                 >
-                  Kirim via WhatsApp
+                  <Send className="h-4 w-4" />
+                  Kirim melalui WhatsApp
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </button>
-              </div>
+
+                <p className="text-center text-xs leading-6 text-white/35">
+                  Pesan akan diteruskan ke WhatsApp untuk Anda
+                  periksa dan kirim secara langsung.
+                </p>
+              </form>
             </div>
           </div>
         </div>

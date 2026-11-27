@@ -6,10 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   ArrowRight,
-  Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   FolderOpen,
@@ -180,9 +177,6 @@ export default function PortfolioClient({
 
   const hasSearch = search.trim().length > 0;
 
-  const selectedCount =
-    selected === "all" ? totals.all : totals[selected];
-
   return (
     <section className="relative isolate overflow-x-clip bg-[#090909] text-white">
       {/* HERO */}
@@ -190,7 +184,7 @@ export default function PortfolioClient({
         <div className="grid items-center gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:gap-12 xl:gap-16">
           <div className="order-1 min-w-0">
             <p className="mb-4 text-xs font-medium uppercase tracking-[0.22em] text-white/40 sm:text-sm">
-              Selected works · Fertechtive
+              Kumpulan Karya · Fertechtive
             </p>
 
             <h1 className="max-w-2xl text-[clamp(2.15rem,6vw,4.25rem)] font-bold leading-[1.04] tracking-[-0.045em]">
@@ -205,28 +199,28 @@ export default function PortfolioClient({
               fungsional, terukur, dan berdampak.
             </p>
 
-           {/* DESKTOP CTA */}
-<div className="mt-7 hidden items-center gap-3 sm:flex">
-  <Button
-    asChild
-    size="lg"
-    className="h-11 rounded-full bg-white px-6 text-sm font-semibold text-black shadow-none hover:bg-white/90"
-  >
-    <Link href="/blog">
-      Lihat Catatan
-      <ArrowRight className="ml-2 h-4 w-4" />
-    </Link>
-  </Button>
+            {/* DESKTOP CTA */}
+            <div className="mt-7 hidden items-center gap-3 sm:flex">
+              <Button
+                asChild
+                size="lg"
+                className="h-11 rounded-full bg-white px-6 text-sm font-semibold text-black shadow-none hover:bg-white/90"
+              >
+                <Link href="/blog">
+                  Lihat Catatan
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
 
-  <Button
-    asChild
-    size="lg"
-    variant="outline"
-    className="h-11 rounded-full border-white/20 bg-transparent px-6 text-sm font-semibold text-white shadow-none hover:border-white/40 hover:bg-white/[0.06] hover:text-white"
-  >
-    <Link href="/contact">Diskusikan Proyek</Link>
-  </Button>
-</div>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="h-11 rounded-full border-white/20 bg-transparent px-6 text-sm font-semibold text-white shadow-none hover:border-white/40 hover:bg-white/[0.06] hover:text-white"
+              >
+                <Link href="/contact">Diskusikan Proyek</Link>
+              </Button>
+            </div>
           </div>
 
           <div className="order-2 min-w-0">
@@ -263,8 +257,8 @@ export default function PortfolioClient({
             </h2>
 
             <p className="mt-2 max-w-xl text-xs leading-relaxed text-white/50 sm:text-sm">
-  Pilih kategori atau cari proyek untuk menemukan karya yang relevan.
-</p>
+              Pilih kategori atau cari proyek untuk menemukan karya yang relevan.
+            </p>
           </div>
 
           <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-[minmax(220px,1fr)_190px] lg:w-auto lg:min-w-[520px]">
@@ -412,21 +406,21 @@ export default function PortfolioClient({
                           aria-label={`Lihat detail project ${project.title ?? "portfolio"}`}
                           className="flex h-full flex-col rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-inset"
                         >
-                         <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-[#1a1a1a]">
-  {project.thumbnailUrl ? (
-    <Image
-      src={project.thumbnailUrl}
-      alt={project.title ?? "Thumbnail project"}
-      fill
-      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-      className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]"
-    />
-  ) : (
-    <div className="absolute inset-0 grid place-items-center text-sm text-white/40">
-      Preview belum tersedia
-    </div>
-  )}
-</div>
+                          <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-[#1a1a1a]">
+                            {project.thumbnailUrl ? (
+                              <Image
+                                src={project.thumbnailUrl}
+                                alt={project.title ?? "Thumbnail project"}
+                                fill
+                                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                                className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]"
+                              />
+                            ) : (
+                              <div className="absolute inset-0 grid place-items-center text-sm text-white/40">
+                                Preview belum tersedia
+                              </div>
+                            )}
+                          </div>
 
                           <CardContent className="flex flex-1 flex-col p-5 sm:p-6">
                             <div className="flex min-w-0 items-center gap-3">
@@ -480,7 +474,7 @@ export default function PortfolioClient({
             onNavigate={handlePageChange}
           />
         )}
-            </div>
+      </div>
 
       {/* MOBILE FIXED CTA */}
       <div className="fixed inset-x-0 bottom-0 z-[60] grid grid-cols-2 border-t border-white/10 sm:hidden">
