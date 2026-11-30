@@ -67,8 +67,14 @@ export default function Editor({
     document.execCommand("insertHTML", false, fragment);
     update();
   }
-  function wrap(tag: string) {
-    insertHtml(`<${tag}>${getSelectionHtml()}</${tag}>`);
+  function wrap(tag: "h2" | "h3" | "blockquote") {
+    document.execCommand("formatBlock", false, tag.toUpperCase());
+    update();
+  }
+
+  function formatParagraph() {
+    document.execCommand("formatBlock", false, "P");
+    update();
   }
   function insertLink() {
     const url = prompt("Masukkan URL");
@@ -154,74 +160,109 @@ const cd: DataTransfer | undefined = ne.dataTransfer;
       {/* Toolbar */}
       <div className="flex flex-wrap gap-2 rounded-xl border border-white/10 bg-white/5 p-2 text-sm">
         <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={formatParagraph}
+          className="rounded px-2 py-1 hover:bg-white/10"
+          title="Paragraf"
+        >
+          P
+        </button>
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => wrap("h2")}
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className="rounded px-2 py-1 hover:bg-white/10"
+          title="Heading bagian artikel"
         >
           H2
         </button>
         <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => wrap("h3")}
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className="rounded px-2 py-1 hover:bg-white/10"
+          title="Pertanyaan FAQ"
         >
           H3
         </button>
         <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => exec("bold")}
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className="rounded px-2 py-1 hover:bg-white/10"
         >
           B
         </button>
         <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => exec("italic")}
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className="rounded px-2 py-1 hover:bg-white/10"
         >
           I
         </button>
         <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => exec("underline")}
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className="rounded px-2 py-1 hover:bg-white/10"
         >
           U
         </button>
         <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => exec("insertUnorderedList")}
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className="rounded px-2 py-1 hover:bg-white/10"
         >
           • List
         </button>
         <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => exec("insertOrderedList")}
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className="rounded px-2 py-1 hover:bg-white/10"
         >
           1. List
         </button>
         <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => wrap("blockquote")}
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className="rounded px-2 py-1 hover:bg-white/10"
         >
           Quote
         </button>
         <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={insertLink}
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className="rounded px-2 py-1 hover:bg-white/10"
         >
           Link
         </button>
         <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={insertImage}
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className="rounded px-2 py-1 hover:bg-white/10"
         >
           Gambar
         </button>
         <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={insertCodeBlock}
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className="rounded px-2 py-1 hover:bg-white/10"
         >
           Code
         </button>
         <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={clearFormatting}
-          className="px-2 py-1 rounded hover:bg-white/10"
+          className="rounded px-2 py-1 hover:bg-white/10"
         >
           Clear
         </button>
@@ -374,6 +415,9 @@ const ALLOWED_TAGS = new Set([
   "h1",
   "h2",
   "h3",
+  "h4",
+  "h5",
+  "h6",
   "strong",
   "em",
   "u",
@@ -475,17 +519,9 @@ function normalizePastedHTML(raw: string): string {
     const tag = el.tagName.toLowerCase();
     const style = (el.getAttribute("style") || "").toLowerCase();
 
-    // Heuristik heading by font-size
-    const fsMatch = style.match(/font-size:\s*([0-9.]+)\s*(pt|px)/);
-    if (/^h[4-6]$/.test(tag)) replaceTag(el, "h3");
-    if (!/^h[1-3]$/.test(tag) && fsMatch) {
-      const size = parseFloat(fsMatch[1]);
-      const unit = fsMatch[2];
-      const px = unit === "pt" ? size * 1.333 : size;
-      if (px >= 28) replaceTag(el, "h1");
-      else if (px >= 22) replaceTag(el, "h2");
-      else if (px >= 18) replaceTag(el, "h3");
-    }
+    // Heading ditentukan oleh tag HTML, bukan ukuran font.
+    // Paragraf dengan font besar tetap menjadi paragraf.
+    // H4-H6 dipertahankan sebagai subheading dan tidak diubah menjadi H3.
 
     // Bold/Italic/Underline dari style
     if (style.includes("font-weight") && /bold|700|800|900/.test(style))
@@ -498,7 +534,7 @@ function normalizePastedHTML(raw: string): string {
     // div hanya text → p
     if (
       tag === "div" &&
-      !el.querySelector("p,h1,h2,h3,ul,ol,pre,blockquote,figure")
+      !el.querySelector("p,h1,h2,h3,h4,h5,h6,ul,ol,pre,blockquote,figure")
     ) {
       replaceTag(el, "p");
     }
