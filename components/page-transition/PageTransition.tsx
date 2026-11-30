@@ -38,7 +38,7 @@ function waitForPaint() {
 export default function PageTransition() {
   const pathname = usePathname();
 
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(false);
   const [route, setRoute] = useState(pathname);
 
   const initialRevealDone = useRef(false);
@@ -48,68 +48,6 @@ export default function PageTransition() {
   const previousPath = useRef(pathname);
 
   const startedAt = useRef<number>(performance.now());
-
-  /*
-   * ---------------------------------------------------------
-   * INITIAL PAGE LOAD
-   * ---------------------------------------------------------
-   */
-
-  useEffect(() => {
-    if (!isPublicRoute(pathname)) {
-      setVisible(false);
-      return;
-    }
-
-    if (initialRevealDone.current) {
-      return;
-    }
-
-    const revealInitialPage = async () => {
-      /*
-       * Allow the actual page to mount and paint.
-       */
-      await waitForPaint();
-
-      /*
-       * Wait for fonts.
-       */
-      if ("fonts" in document) {
-        try {
-          await document.fonts.ready;
-        } catch {
-          // Ignore font readiness errors.
-        }
-      }
-
-      /*
-       * Allow layout to settle after fonts.
-       */
-      await waitForPaint();
-
-      /*
-       * Small minimum visual duration.
-       *
-       * This prevents an unpleasant one-frame flash,
-       * but does NOT determine loading completion.
-       */
-      const elapsed = performance.now() - startedAt.current;
-      const minimum = 700;
-
-      if (elapsed < minimum) {
-        await new Promise((resolve) =>
-          setTimeout(resolve, minimum - elapsed),
-        );
-      }
-
-      initialRevealDone.current = true;
-
-      setVisible(false);
-    };
-
-    revealInitialPage();
-  }, [pathname]);
-
   /*
    * ---------------------------------------------------------
    * DESTINATION READY

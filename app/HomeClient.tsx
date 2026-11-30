@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -14,18 +15,53 @@ const SpaceField = dynamic(() => import("@/components/effects/SpaceField"), {
 });
 
 export default function HomeClient() {
+  const [isDesktop, setIsDesktop] = useState(false);
   const [showGlobe, setShowGlobe] = useState(false);
   const [showEffects, setShowEffects] = useState(false);
 
+  // Detect desktop viewport (Tailwind lg: >= 1024px)
   useEffect(() => {
-    const t1 = setTimeout(() => setShowEffects(true), 300);
-    const t2 = setTimeout(() => setShowGlobe(true), 800);
+    const mediaQuery = window.matchMedia("(min-width: 1024px)");
+
+    const handleViewportChange = () => {
+      setIsDesktop(mediaQuery.matches);
+    };
+
+    handleViewportChange();
+
+    mediaQuery.addEventListener("change", handleViewportChange);
 
     return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
+      mediaQuery.removeEventListener("change", handleViewportChange);
     };
   }, []);
+
+  // Preserve SpaceField loading delay
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setShowEffects(true);
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  // Load Globe only on desktop after 800ms
+  useEffect(() => {
+    if (!isDesktop) {
+      setShowGlobe(false);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setShowGlobe(true);
+    }, 800);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isDesktop]);
 
   return (
     <section className="relative min-h-screen overflow-hidden bg-black text-white">
@@ -34,10 +70,7 @@ export default function HomeClient() {
       ========================================================= */}
 
       {showEffects && (
-        <SpaceField
-          density={0.22}
-          speed={0.32}
-        />
+        <SpaceField density={0.22} speed={0.32} />
       )}
 
       {/* Subtle technical grid */}
@@ -74,7 +107,6 @@ export default function HomeClient() {
       />
 
       {/* Corner marks */}
-
       <div className="pointer-events-none absolute left-4 top-4 h-4 w-4 border-l border-t border-white/25 md:left-6 md:top-6 lg:left-8 lg:top-8" />
 
       <div className="pointer-events-none absolute right-4 top-4 h-4 w-4 border-r border-t border-white/25 md:right-6 md:top-6 lg:right-8 lg:top-8" />
@@ -97,7 +129,6 @@ export default function HomeClient() {
           <div className="relative text-center md:text-left">
 
             {/* System label */}
-
             <div className="mb-7 flex items-center justify-center gap-3 md:justify-start">
               <span className="h-1.5 w-1.5 bg-white" />
 
@@ -113,7 +144,6 @@ export default function HomeClient() {
             </div>
 
             {/* Main heading */}
-
             <h1
               className="
                 text-[clamp(3rem,8vw,7rem)]
@@ -127,7 +157,6 @@ export default function HomeClient() {
             </h1>
 
             {/* Description */}
-
             <p className="mx-auto mt-7 max-w-xl text-[15px] leading-7 text-white/55 md:mx-0">
               <span className="font-medium text-white/90">
                 Fertechtive
@@ -138,7 +167,6 @@ export default function HomeClient() {
             </p>
 
             {/* Actions */}
-
             <div className="mt-9 flex flex-wrap items-center justify-center gap-3 md:justify-start">
               <Link
                 href="/portfolio"
@@ -188,7 +216,6 @@ export default function HomeClient() {
             </div>
 
             {/* Technical metadata */}
-
             <div className="mt-12 flex flex-wrap items-center justify-center gap-x-7 gap-y-3 text-[9px] font-medium uppercase tracking-[0.18em] text-white/25 md:justify-start">
               <span>Web & App Development</span>
               <span>UI / UX Designer</span>
@@ -198,17 +225,15 @@ export default function HomeClient() {
           </div>
 
           {/* =====================================================
-              RIGHT — GLOBE
+              RIGHT — DESKTOP GLOBE
           ===================================================== */}
 
-          <div className="relative hidden h-[520px] w-full items-center justify-center md:flex lg:h-[620px]">
-            
-            {/* Globe container */}
+          <div className="relative hidden h-[520px] w-full items-center justify-center lg:flex lg:h-[620px]">
 
+            {/* Globe container */}
             <div className="relative flex h-[min(52vw,560px)] w-[min(52vw,560px)] items-center justify-center">
 
               {/* Technical rings */}
-
               <div
                 aria-hidden="true"
                 className="
@@ -232,7 +257,6 @@ export default function HomeClient() {
               />
 
               {/* Crosshair */}
-
               <div
                 aria-hidden="true"
                 className="absolute left-1/2 top-[7%] h-5 w-px -translate-x-1/2 bg-white/20"
@@ -254,8 +278,7 @@ export default function HomeClient() {
               />
 
               {/* Globe */}
-
-              {showGlobe && <Globe3D />}
+              {isDesktop && showGlobe && <Globe3D />}
             </div>
           </div>
         </div>

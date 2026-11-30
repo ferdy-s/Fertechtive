@@ -18,7 +18,7 @@ const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
   "https://fertechtive.vercel.app";
 
-const title = "Portfolio";
+const title = "Portfolio - Web Developer Terbaik";
 
 const description =
   "Kumpulan proyek Full Stack Developer, UI/UX Design, dan Digital Creative karya Ferdy Salsabilla. Dibangun dengan fokus pada performa, skalabilitas, aksesibilitas, dan pengalaman pengguna modern.";

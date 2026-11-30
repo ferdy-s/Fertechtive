@@ -15,6 +15,7 @@ import {
   X,
   MessageCircle,
   type LucideIcon,
+  MessagesSquare,
 } from "lucide-react";
 
 type NavItem = {
@@ -158,7 +159,10 @@ export default function ExtremeNav() {
               active:scale-[0.97]
             "
           >
-            <MessageCircle className="h-[18px] w-[18px] transition-transform duration-300 group-hover:rotate-6" />
+           <MessagesSquare
+  className="h-[18px] w-[18px] transition-transform duration-300 group-hover:-translate-y-0.5"
+  strokeWidth={1.8}
+/>
             Chat
           </a>
 
@@ -180,16 +184,46 @@ export default function ExtremeNav() {
               />
             </Link>
 
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              aria-label="Buka menu"
-              aria-expanded={open}
-              className="grid h-11 w-11 place-items-center rounded-xl border border-white/20
-                bg-black/60 backdrop-blur-md"
-            >
-              <Menu className="h-6 w-6" />
-            </button>
+           
+
+
+<button
+  type="button"
+  onClick={() => setOpen(true)}
+  aria-label="Buka menu"
+  aria-expanded={open}
+  className="
+    flex
+    h-11
+    w-11
+    shrink-0
+    items-center
+    justify-center
+    border-0
+    bg-transparent
+    p-0
+    text-white/90
+    shadow-none
+    transition-colors
+    duration-200
+    hover:text-white
+    focus-visible:outline-none
+    focus-visible:ring-2
+    focus-visible:ring-white/40
+  "
+>
+  <Menu
+    strokeWidth={1.7}
+    aria-hidden="true"
+    style={{
+      width: 23,
+      height: 23,
+    }}
+  />
+</button>
+
+
+
           </div>
         </div>
       </div>
@@ -202,18 +236,19 @@ export default function ExtremeNav() {
           aria-hidden="true"
         />
       )}
+{/* Mobile Drawer */}
+<div
+  className={`fixed right-0 top-0 z-50 h-screen w-[84%] max-w-sm
+    bg-deep-900/95 border-l border-white/10 backdrop-blur-xl
+    transition-transform duration-500 md:hidden
+    ${open ? "translate-x-0" : "translate-x-full"}`}
+  role="dialog"
+  aria-modal={open ? true : undefined}
+  aria-labelledby="mobile-menu-title"
+  aria-hidden={!open}
+  inert={!open}
+>
 
-      {/* Mobile Drawer */}
-      <div
-        className={`fixed right-0 top-0 z-50 h-screen w-[84%] max-w-sm
-        bg-deep-900/95 border-l border-white/10 backdrop-blur-xl
-        transition-transform duration-500 md:hidden
-        ${open ? "translate-x-0" : "translate-x-full"}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="mobile-menu-title"
-        aria-hidden={!open}
-      >
         {/* Drawer Header */}
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
           <h2 id="mobile-menu-title" className="sr-only">
@@ -236,14 +271,43 @@ export default function ExtremeNav() {
             />
           </Link>
 
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label="Tutup menu"
-            className="grid h-11 w-11 place-items-center rounded-xl border border-white/15 bg-white/5"
-          >
-            <X className="h-6 w-6" aria-hidden="true" />
-          </button>
+          
+
+<button
+  type="button"
+  onClick={() => setOpen(false)}
+  aria-label="Tutup menu"
+  className="
+    flex
+    h-11
+    w-11
+    shrink-0
+    items-center
+    justify-center
+    border-0
+    bg-transparent
+    p-0
+    text-white/90
+    shadow-none
+    transition-colors
+    duration-200
+    hover:text-white
+    focus-visible:outline-none
+    focus-visible:ring-2
+    focus-visible:ring-white/40
+  "
+>
+  <X
+    strokeWidth={1.7}
+    aria-hidden="true"
+    style={{
+      width: 23,
+      height: 23,
+    }}
+  />
+</button>
+
+
         </div>
 
         {/* Drawer Navigation */}

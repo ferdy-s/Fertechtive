@@ -26,6 +26,7 @@ type Certificate = {
   issuer: string;
   category: string;
   date: string;
+  sortDate: string;
   image: string;
   credential?: string;
   validity?: string;
@@ -35,43 +36,15 @@ type Certificate = {
   details: CertificateDetail[];
 };
 
+
 const certificates: Certificate[] = [
-  {
-    id: 1,
-    title: "Selling Online",
-    issuer: "HP LIFE Foundation",
-    category: "Digital Marketing",
-    date: "17 November 2022",
-    image: "/certificates/hp-life-selling-online.jpg",
-    qualification: "Online Course Completion",
-    description:
-      "Sertifikat penyelesaian kursus online HP LIFE yang membahas strategi penjualan dan pemasaran secara online.",
-    details: [
-      {
-        label: "Program",
-        value: "Selling Online",
-      },
-      {
-        label: "Penyelenggara",
-        value: "HP LIFE Foundation",
-      },
-      {
-        label: "Tanggal penyelesaian",
-        value: "17 November 2022",
-      },
-      {
-        label: "Materi pembelajaran",
-        value:
-          "Optimasi penjualan online, strategi pemasaran, pembuatan product listing yang efektif, dan pelayanan pelanggan.",
-      },
-    ],
-  },
   {
     id: 2,
     title: "Uji Profisiensi ERP Odoo",
     issuer: "PT Jidoka System Indonesia",
     category: "ERP & Enterprise System",
     date: "10-11 Juli 2026",
+    sortDate: "2026-07-10",
     image: "/certificates/odoo-erp-proficiency.jpg",
     credential: "Distinguished / Excellent",
     qualification: "Uji Profisiensi ERP Odoo",
@@ -102,69 +75,12 @@ const certificates: Certificate[] = [
     ],
   },
   {
-    id: 3,
-    title: "Praktik Kerja Industri",
-    issuer: "CV. OSB Corporation",
-    category: "Professional Experience",
-    date: "24 Februari - 24 April 2021",
-    image: "/certificates/osb-industrial-practice.jpg",
-    qualification: "Program Kerja Industri",
-    description:
-      "Sertifikat penyelesaian program kerja industri sebagai bagian dari pengalaman praktik kerja di lingkungan perusahaan.",
-    details: [
-      {
-        label: "Program",
-        value: "Praktik Kerja Industri (Prakerin)",
-      },
-      {
-        label: "Instansi",
-        value: "CV. OSB Corporation",
-      },
-      {
-        label: "Periode",
-        value: "24 Februari - 24 April 2021",
-      },
-      {
-        label: "Bidang pendidikan",
-        value: "Rekayasa Perangkat Lunak (XI RPL 1)",
-      },
-    ],
-  },
-  {
-    id: 4,
-    title: "Design Grafis",
-    issuer: "LPK Bina Daya",
-    category: "Graphic Design",
-    date: "25 Juni 2019",
-    image: "/certificates/design-grafis-bina-daya.jpg",
-    qualification: "Pendidikan Komputer - Design Grafis",
-    description:
-      "Sertifikat pendidikan komputer pada bidang desain grafis yang diterbitkan oleh LPK Bina Daya.",
-    details: [
-      {
-        label: "Program",
-        value: "Design Grafis",
-      },
-      {
-        label: "Penyelenggara",
-        value: "LPK Bina Daya",
-      },
-      {
-        label: "Tanggal",
-        value: "25 Juni 2019",
-      },
-      {
-        label: "Nomor sertifikat",
-        value: "3323 / BD - KOM / VI / 2019",
-      },
-    ],
-  },
-  {
     id: 5,
     title: "Program Analyst",
     issuer: "BNSP - LSP Universitas Bina Sarana Informatika",
     category: "Professional Certification",
     date: "15 September 2025",
+    sortDate: "2025-09-15",
     image: "/certificates/bnsp-program-analyst.jpg",
     credential: "Sertifikat Kompetensi BNSP",
     validity: "Berlaku selama 3 tahun",
@@ -207,7 +123,106 @@ const certificates: Certificate[] = [
       },
     ],
   },
+  {
+    id: 1,
+    title: "Selling Online",
+    issuer: "HP LIFE Foundation",
+    category: "Digital Marketing",
+    date: "17 November 2022",
+    sortDate: "2022-11-17",
+    image: "/certificates/hp-life-selling-online.jpg",
+    qualification: "Online Course Completion",
+    description:
+      "Sertifikat penyelesaian kursus online HP LIFE yang membahas strategi penjualan dan pemasaran secara online.",
+    details: [
+      {
+        label: "Program",
+        value: "Selling Online",
+      },
+      {
+        label: "Penyelenggara",
+        value: "HP LIFE Foundation",
+      },
+      {
+        label: "Tanggal penyelesaian",
+        value: "17 November 2022",
+      },
+      {
+        label: "Materi pembelajaran",
+        value:
+          "Optimasi penjualan online, strategi pemasaran, pembuatan product listing yang efektif, dan pelayanan pelanggan.",
+      },
+    ],
+  },
+  {
+    id: 3,
+    title: "Praktik Kerja Industri",
+    issuer: "CV. OSB Corporation",
+    category: "Professional Experience",
+    date: "24 Februari - 24 April 2021",
+    sortDate: "2021-02-24",
+    image: "/certificates/osb-industrial-practice.jpg",
+    qualification: "Program Kerja Industri",
+    description:
+      "Sertifikat penyelesaian program kerja industri sebagai bagian dari pengalaman praktik kerja di lingkungan perusahaan.",
+    details: [
+      {
+        label: "Program",
+        value: "Praktik Kerja Industri (Prakerin)",
+      },
+      {
+        label: "Instansi",
+        value: "CV. OSB Corporation",
+      },
+      {
+        label: "Periode",
+        value: "24 Februari - 24 April 2021",
+      },
+      {
+        label: "Bidang pendidikan",
+        value: "Rekayasa Perangkat Lunak (XI RPL 1)",
+      },
+    ],
+  },
+  {
+    id: 4,
+    title: "Design Grafis",
+    issuer: "LPK Bina Daya",
+    category: "Graphic Design",
+    date: "25 Juni 2019",
+    sortDate: "2019-06-25",
+    image: "/certificates/design-grafis-bina-daya.jpg",
+    qualification: "Pendidikan Komputer - Design Grafis",
+    description:
+      "Sertifikat pendidikan komputer pada bidang desain grafis yang diterbitkan oleh LPK Bina Daya.",
+    details: [
+      {
+        label: "Program",
+        value: "Design Grafis",
+      },
+      {
+        label: "Penyelenggara",
+        value: "LPK Bina Daya",
+      },
+      {
+        label: "Tanggal",
+        value: "25 Juni 2019",
+      },
+      {
+        label: "Nomor sertifikat",
+        value: "3323 / BD - KOM / VI / 2019",
+      },
+    ],
+  },
 ];
+
+const sortedCertificates = [...certificates].sort(
+  (a, b) =>
+    new Date(b.sortDate).getTime() -
+    new Date(a.sortDate).getTime()
+);
+
+
 
 export default function Sertifikat() {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);

@@ -52,7 +52,7 @@ const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
   "https://fertechtive.vercel.app";
 
-const BLOG_TITLE = "Catatan";
+const BLOG_TITLE = "Catatan - Full Stack Developer Ferdy Salsabilla";
 
 const BLOG_DESCRIPTION =
   "Kumpulan catatan seputar Full Stack Developer, UI/UX Design, software engineering, serta produktivitas kreator digital yang dirancang untuk meningkatkan kualitas produk dan performa aplikasi modern.";

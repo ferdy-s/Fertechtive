@@ -5,7 +5,7 @@ const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
   "https://fertechtive.vercel.app";
 
-const title = "Kontak";
+const title = "Kontak - Hubungi Full Stack Developer Indonesia";
 
 const description =
   "Hubungi Ferdy Salsabilla, Full Stack Developer untuk membangun solusi web, mobile, dan AI yang andal dan scalable melalui proyek, kolaborasi, atau pengembangan produk digital sesuai kebutuhan.";

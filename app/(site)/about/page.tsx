@@ -9,7 +9,7 @@ const SITE_URL = (
 const PAGE_URL = `${SITE_URL}/about`;
 const OG_IMAGE = `${SITE_URL}/cover_tetang_fertechtive.webp`;
 
-const title = "Tentang Fertechtive - Ferdy Salsabilla";
+const title = "Tentang - Portofolio Digital Programer Terbaru";
 const description =
   "Kenalin saya Ferdy Salsabilla, Full Stack Developer dengan pengalaman lebih dari 3 tahun dalam pengembangan website, aplikasi web dan mobile, REST API, database, UI/UX Design, dan solusi digital.";
 

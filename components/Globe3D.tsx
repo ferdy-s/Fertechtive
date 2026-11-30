@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Canvas } from "@react-three/fiber";
@@ -18,13 +19,6 @@ const EARTH_RADIUS = 2.15;
 const WORLD_MAP_URL =
   "https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson";
 
-/*
- * Maximum points used for one country ring.
- *
- * This is intentionally kept low.
- * The original GeoJSON contains far more coordinates
- * than are visually necessary at this scale.
- */
 const MAX_RING_POINTS = 90;
 
 /* =========================================================
@@ -68,25 +62,14 @@ function latLngToVector3(
   lat: number,
   lng: number,
   radius = EARTH_RADIUS,
-) {
-  const phi =
-    (90 - lat) *
-    (Math.PI / 180);
-
-  const theta =
-    (lng + 180) *
-    (Math.PI / 180);
+): THREE.Vector3 {
+  const phi = (90 - lat) * (Math.PI / 180);
+  const theta = (lng + 180) * (Math.PI / 180);
 
   return new THREE.Vector3(
-    -radius *
-      Math.sin(phi) *
-      Math.cos(theta),
-
+    -radius * Math.sin(phi) * Math.cos(theta),
     radius * Math.cos(phi),
-
-    radius *
-      Math.sin(phi) *
-      Math.sin(theta),
+    radius * Math.sin(phi) * Math.sin(theta),
   );
 }
 
@@ -94,53 +77,22 @@ function latLngToVector3(
    REDUCE GEOJSON RING
 ========================================================= */
 
-/**
- * GeoJSON country data can contain thousands
- * of coordinates.
- *
- * We reduce them before sending them to WebGL.
- *
- * This preserves the overall country silhouette
- * while drastically reducing geometry complexity.
- */
-function reduceRing(
-  ring: GeoJSONRing,
-): GeoJSONRing {
-  if (
-    !ring ||
-    ring.length <= MAX_RING_POINTS
-  ) {
+function reduceRing(ring: GeoJSONRing): GeoJSONRing {
+  if (!ring || ring.length <= MAX_RING_POINTS) {
     return ring;
   }
 
-  const step =
-    Math.ceil(
-      ring.length /
-        MAX_RING_POINTS,
-    );
+  const step = Math.ceil(ring.length / MAX_RING_POINTS);
+  const reduced: GeoJSONPosition[] = [];
 
-  const reduced: GeoJSONPosition[] =
-    [];
-
-  for (
-    let i = 0;
-    i < ring.length;
-    i += step
-  ) {
+  for (let i = 0; i < ring.length; i += step) {
     reduced.push(ring[i]);
   }
 
-  /*
-   * Keep the closing coordinate.
-   */
   const first = ring[0];
   const last = ring[ring.length - 1];
 
-  if (
-    first &&
-    last &&
-    reduced.length > 0
-  ) {
+  if (first && last && reduced.length > 0) {
     reduced.push(last);
   }
 
@@ -153,33 +105,21 @@ function reduceRing(
 
 function buildWorldBoundaryGeometry(
   countries: GeoJSONFeature[],
-) {
-  const positions: number[] =
-    [];
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const radius = EARTH_RADIUS + 0.018;
+  const toRadians = Math.PI / 180;
 
- const addRing = (
-  ring: GeoJSONRing,
-) => {
-    const reduced =
-      reduceRing(ring);
+  const addRing = (ring: GeoJSONRing) => {
+    const reduced = reduceRing(ring);
 
-    if (
-      !reduced ||
-      reduced.length < 2
-    ) {
+    if (!reduced || reduced.length < 2) {
       return;
     }
 
-    for (
-      let i = 0;
-      i < reduced.length - 1;
-      i++
-    ) {
-      const current =
-        reduced[i];
-
-      const next =
-        reduced[i + 1];
+    for (let i = 0; i < reduced.length - 1; i++) {
+      const current = reduced[i];
+      const next = reduced[i + 1];
 
       if (
         !current ||
@@ -190,85 +130,54 @@ function buildWorldBoundaryGeometry(
         continue;
       }
 
-      const a =
-        latLngToVector3(
-          current[1],
-          current[0],
-          EARTH_RADIUS +
-            0.018,
-        );
+      const latA = (90 - current[1]) * toRadians;
+      const lngA = (current[0] + 180) * toRadians;
 
-      const b =
-        latLngToVector3(
-          next[1],
-          next[0],
-          EARTH_RADIUS +
-            0.018,
-        );
+      const latB = (90 - next[1]) * toRadians;
+      const lngB = (next[0] + 180) * toRadians;
+
+      const ax = -radius * Math.sin(latA) * Math.cos(lngA);
+      const ay = radius * Math.cos(latA);
+      const az = radius * Math.sin(latA) * Math.sin(lngA);
+
+      const bx = -radius * Math.sin(latB) * Math.cos(lngB);
+      const by = radius * Math.cos(latB);
+      const bz = radius * Math.sin(latB) * Math.sin(lngB);
 
       positions.push(
-        a.x,
-        a.y,
-        a.z,
-        b.x,
-        b.y,
-        b.z,
+        ax, ay, az,
+        bx, by, bz,
       );
     }
   };
 
   for (const country of countries) {
-    const geometry =
-      country.geometry;
+    const geometry = country.geometry;
 
-    if (!geometry) {
-      continue;
-    }
+    if (!geometry) continue;
 
-    /*
-     * Polygon
-     */
-    if (
-      geometry.type ===
-      "Polygon"
-    ) {
-      for (const ring of
-        geometry.coordinates) {
+    if (geometry.type === "Polygon") {
+      for (const ring of geometry.coordinates) {
         addRing(ring);
       }
     }
 
-    /*
-     * MultiPolygon
-     */
-    if (
-      geometry.type ===
-      "MultiPolygon"
-    ) {
-      for (const polygon of
-        geometry.coordinates) {
-        for (const ring of
-          polygon) {
+    if (geometry.type === "MultiPolygon") {
+      for (const polygon of geometry.coordinates) {
+        for (const ring of polygon) {
           addRing(ring);
         }
       }
     }
   }
 
-  const geometry =
-    new THREE.BufferGeometry();
+  const geometry = new THREE.BufferGeometry();
 
   geometry.setAttribute(
     "position",
-    new THREE.Float32BufferAttribute(
-      positions,
-      3,
-    ),
+    new THREE.Float32BufferAttribute(positions, 3),
   );
 
-  /*
-   * Important for performance.
-   */
   geometry.computeBoundingSphere();
 
   return geometry;
@@ -283,14 +192,10 @@ function CountryBoundaries({
 }: {
   countries: GeoJSONFeature[];
 }) {
-  const geometry =
-    useMemo(
-      () =>
-        buildWorldBoundaryGeometry(
-          countries,
-        ),
-      [countries],
-    );
+  const geometry = useMemo(
+    () => buildWorldBoundaryGeometry(countries),
+    [countries],
+  );
 
   useEffect(() => {
     return () => {
@@ -322,14 +227,9 @@ function Earth() {
   return (
     <group>
       {/* Main Earth */}
-
       <mesh>
         <sphereGeometry
-          args={[
-            EARTH_RADIUS,
-            48,
-            32,
-          ]}
+          args={[EARTH_RADIUS, 48, 32]}
         />
 
         <meshStandardMaterial
@@ -340,16 +240,9 @@ function Earth() {
       </mesh>
 
       {/* Subtle technical wire */}
-
-      <mesh
-        scale={1.002}
-      >
+      <mesh scale={1.002}>
         <sphereGeometry
-          args={[
-            EARTH_RADIUS,
-            32,
-            20,
-          ]}
+          args={[EARTH_RADIUS, 32, 20]}
         />
 
         <meshBasicMaterial
@@ -369,118 +262,81 @@ function Earth() {
 ========================================================= */
 
 function CoordinateGrid() {
-  const geometry =
-    useMemo(() => {
-      const positions: number[] =
-        [];
+  const geometry = useMemo(() => {
+    const positions: number[] = [];
+    const radius = EARTH_RADIUS + 0.009;
 
-      /*
-       * Longitude.
-       *
-       * Only 12 meridians.
-       * Enough to communicate the technical globe
-       * without flooding the GPU.
-       */
+    // Longitude lines
+    for (
+      let longitude = -180;
+      longitude < 180;
+      longitude += 30
+    ) {
+      for (
+        let latitude = -90;
+        latitude < 90;
+        latitude += 6
+      ) {
+        const a = latLngToVector3(
+          latitude,
+          longitude,
+          radius,
+        );
+
+        const b = latLngToVector3(
+          Math.min(latitude + 6, 90),
+          longitude,
+          radius,
+        );
+
+        positions.push(
+          a.x, a.y, a.z,
+          b.x, b.y, b.z,
+        );
+      }
+    }
+
+    // Latitude lines
+    for (
+      let latitude = -60;
+      latitude <= 60;
+      latitude += 20
+    ) {
       for (
         let longitude = -180;
         longitude < 180;
-        longitude += 30
+        longitude += 6
       ) {
-        for (
-          let latitude = -90;
-          latitude < 90;
-          latitude += 6
-        ) {
-          const a =
-            latLngToVector3(
-              latitude,
-              longitude,
-              EARTH_RADIUS +
-                0.009,
-            );
+        const a = latLngToVector3(
+          latitude,
+          longitude,
+          radius,
+        );
 
-          const b =
-            latLngToVector3(
-              Math.min(
-                latitude + 6,
-                90,
-              ),
-              longitude,
-              EARTH_RADIUS +
-                0.009,
-            );
+        const b = latLngToVector3(
+          latitude,
+          Math.min(longitude + 6, 180),
+          radius,
+        );
 
-          positions.push(
-            a.x,
-            a.y,
-            a.z,
-
-            b.x,
-            b.y,
-            b.z,
-          );
-        }
+        positions.push(
+          a.x, a.y, a.z,
+          b.x, b.y, b.z,
+        );
       }
+    }
 
-      /*
-       * Latitude.
-       */
-      for (
-        let latitude = -60;
-        latitude <= 60;
-        latitude += 20
-      ) {
-        for (
-          let longitude = -180;
-          longitude < 180;
-          longitude += 6
-        ) {
-          const a =
-            latLngToVector3(
-              latitude,
-              longitude,
-              EARTH_RADIUS +
-                0.009,
-            );
+    const geometry = new THREE.BufferGeometry();
 
-          const b =
-            latLngToVector3(
-              latitude,
-              Math.min(
-                longitude + 6,
-                180,
-              ),
-              EARTH_RADIUS +
-                0.009,
-            );
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(positions, 3),
+    );
 
-          positions.push(
-            a.x,
-            a.y,
-            a.z,
+    geometry.computeBoundingSphere();
 
-            b.x,
-            b.y,
-            b.z,
-          );
-        }
-      }
-
-      const geometry =
-        new THREE.BufferGeometry();
-
-      geometry.setAttribute(
-        "position",
-        new THREE.Float32BufferAttribute(
-          positions,
-          3,
-        ),
-      );
-
-      geometry.computeBoundingSphere();
-
-      return geometry;
-    }, []);
+    return geometry;
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -528,43 +384,32 @@ const LOCATIONS = [
 ========================================================= */
 
 function GlobalNodes() {
-  const geometry =
-    useMemo(() => {
-      const positions: number[] =
-        [];
+  const geometry = useMemo(() => {
+    const positions: number[] = [];
 
-      for (const [
+    for (const [latitude, longitude] of LOCATIONS) {
+      const point = latLngToVector3(
         latitude,
         longitude,
-      ] of LOCATIONS) {
-        const point =
-          latLngToVector3(
-            latitude,
-            longitude,
-            EARTH_RADIUS +
-              0.065,
-          );
-
-        positions.push(
-          point.x,
-          point.y,
-          point.z,
-        );
-      }
-
-      const geometry =
-        new THREE.BufferGeometry();
-
-      geometry.setAttribute(
-        "position",
-        new THREE.Float32BufferAttribute(
-          positions,
-          3,
-        ),
+        EARTH_RADIUS + 0.065,
       );
 
-      return geometry;
-    }, []);
+      positions.push(
+        point.x,
+        point.y,
+        point.z,
+      );
+    }
+
+    const geometry = new THREE.BufferGeometry();
+
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(positions, 3),
+    );
+
+    return geometry;
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -605,8 +450,7 @@ function OrbitRings() {
       <mesh>
         <torusGeometry
           args={[
-            EARTH_RADIUS +
-              0.31,
+            EARTH_RADIUS + 0.31,
             0.006,
             6,
             96,
@@ -630,8 +474,7 @@ function OrbitRings() {
       >
         <torusGeometry
           args={[
-            EARTH_RADIUS +
-              0.44,
+            EARTH_RADIUS + 0.44,
             0.004,
             6,
             96,
@@ -670,13 +513,8 @@ function World({
 
       <CoordinateGrid />
 
-      {countries.length >
-        0 && (
-        <CountryBoundaries
-          countries={
-            countries
-          }
-        />
+      {countries.length > 0 && (
+        <CountryBoundaries countries={countries} />
       )}
 
       <GlobalNodes />
@@ -691,79 +529,79 @@ function World({
 ========================================================= */
 
 export default function Globe3D() {
-  const [
-    countries,
-    setCountries,
-  ] = useState<
-    GeoJSONFeature[]
-  >([]);
+  const [isPageVisible, setIsPageVisible] = useState(
+    () => typeof document === "undefined" || !document.hidden,
+  );
 
-  const [loading, setLoading] =
-    useState(true);
-
-  const [mapError, setMapError] =
-    useState(false);
+  const [countries, setCountries] = useState<GeoJSONFeature[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [mapError, setMapError] = useState(false);
 
   /* -------------------------------------------------------
-     FETCH MAP
+     PAGE VISIBILITY
   ------------------------------------------------------- */
 
   useEffect(() => {
-    let mounted = true;
+    const handleVisibilityChange = () => {
+      setIsPageVisible(!document.hidden);
+    };
 
-    const controller =
-      new AbortController();
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibilityChange,
+    );
+
+    return () => {
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibilityChange,
+      );
+    };
+  }, []);
+
+  /* -------------------------------------------------------
+     FETCH WORLD MAP
+  ------------------------------------------------------- */
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let mounted = true;
 
     async function loadWorldMap() {
       try {
-        setLoading(true);
-
-        const response =
-          await fetch(
-            WORLD_MAP_URL,
-            {
-              signal:
-                controller.signal,
-              cache: "force-cache",
-            },
-          );
+        const response = await fetch(WORLD_MAP_URL, {
+          signal: controller.signal,
+          cache: "force-cache",
+        });
 
         if (!response.ok) {
           throw new Error(
-            "World map request failed.",
+            `World map request failed: ${response.status}`,
           );
         }
 
-        const data =
-          (await response.json()) as GeoJSONCollection;
+        const data = (await response.json()) as GeoJSONCollection;
 
-        if (!mounted) {
-          return;
+        if (!mounted) return;
+
+        if (
+          data.type !== "FeatureCollection" ||
+          !Array.isArray(data.features)
+        ) {
+          throw new Error("Invalid GeoJSON FeatureCollection.");
         }
 
-        setCountries(
-          Array.isArray(
-            data.features,
-          )
-            ? data.features
-            : [],
-        );
-
+        setCountries(data.features);
         setMapError(false);
       } catch (error) {
         if (
-          error instanceof
-            DOMException &&
-          error.name ===
-            "AbortError"
+          error instanceof Error &&
+          error.name === "AbortError"
         ) {
           return;
         }
 
-        console.error(
-          "Globe map error:",
-          error,
-        );
+        console.error("Globe map error:", error);
 
         if (mounted) {
           setMapError(true);
@@ -786,67 +624,37 @@ export default function Globe3D() {
   return (
     <div className="relative h-full w-full">
       <Canvas
+        frameloop={isPageVisible ? "always" : "never"}
         camera={{
-          position: [
-            0,
-            0,
-            6.5,
-          ],
+          position: [0, 0, 6.5],
           fov: 38,
           near: 0.1,
           far: 100,
         }}
-        dpr={[
-          1,
-          1.5,
-        ]}
+        dpr={[1, 1.25]}
         gl={{
           antialias: true,
           alpha: true,
-          powerPreference:
-            "high-performance",
+          powerPreference: "high-performance",
         }}
       >
-        {/* -------------------------------------------------
-            LIGHT
-        ------------------------------------------------- */}
-
-        <ambientLight
-          intensity={0.65}
-        />
+        {/* LIGHT */}
+        <ambientLight intensity={0.65} />
 
         <directionalLight
-          position={[
-            4,
-            4,
-            6,
-          ]}
+          position={[4, 4, 6]}
           intensity={1.7}
         />
 
         <directionalLight
-          position={[
-            -3,
-            -2,
-            -4,
-          ]}
+          position={[-3, -2, -4]}
           intensity={0.25}
         />
 
-        {/* -------------------------------------------------
-            WORLD
-        ------------------------------------------------- */}
+        {/* WORLD */}
+        <World countries={countries} />
 
-        <World
-          countries={
-            countries
-          }
-        />
-
-        {/* -------------------------------------------------
-            INTERACTION
-        ------------------------------------------------- */}
-
+        {/* INTERACTION */}
         <OrbitControls
           makeDefault
           enableDamping
@@ -856,12 +664,8 @@ export default function Globe3D() {
           rotateSpeed={0.48}
           autoRotate
           autoRotateSpeed={0.35}
-          minPolarAngle={
-            Math.PI * 0.24
-          }
-          maxPolarAngle={
-            Math.PI * 0.76
-          }
+          minPolarAngle={Math.PI * 0.24}
+          maxPolarAngle={Math.PI * 0.76}
         />
       </Canvas>
 
@@ -871,7 +675,6 @@ export default function Globe3D() {
 
       <div className="pointer-events-none absolute inset-0">
         {/* TOP LEFT */}
-
         <div className="absolute left-4 top-4 flex items-center gap-3">
           <span className="h-1.5 w-1.5 bg-white" />
 
@@ -887,7 +690,6 @@ export default function Globe3D() {
         </div>
 
         {/* TOP RIGHT */}
-
         <div className="absolute right-4 top-4 text-right">
           <div className="text-[9px] uppercase tracking-[0.28em] text-white/30">
             GLOBAL VIEW
@@ -903,7 +705,6 @@ export default function Globe3D() {
         </div>
 
         {/* BOTTOM LEFT */}
-
         <div className="absolute bottom-4 left-4">
           <span className="text-[8px] uppercase tracking-[0.28em] text-white/25">
             FRT / EARTH
@@ -911,7 +712,6 @@ export default function Globe3D() {
         </div>
 
         {/* BOTTOM RIGHT */}
-
         <div className="absolute bottom-4 right-4 text-right">
           <span className="text-[8px] uppercase tracking-[0.24em] text-white/25">
             DRAG TO EXPLORE
@@ -919,7 +719,6 @@ export default function Globe3D() {
         </div>
 
         {/* CORNER MARKERS */}
-
         <div className="absolute left-0 top-0 h-7 w-7 border-l border-t border-white/10" />
 
         <div className="absolute right-0 top-0 h-7 w-7 border-r border-t border-white/10" />
