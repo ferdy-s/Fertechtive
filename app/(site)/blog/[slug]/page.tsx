@@ -99,7 +99,49 @@ function wordCount(html: string) {
   return text.trim().split(/\s+/).filter(Boolean).length;
 
 }
+type FAQItem = {
+  question: string;
+  answerHtml: string;
+  answerText: string;
+};
 
+function htmlToPlainText(html: string) {
+  return html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractFAQs(html: string): FAQItem[] {
+  const faqRegex =
+    /<h3\b[^>]*>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h[1-3]\b|$)/gi;
+
+  const faqs: FAQItem[] = [];
+
+  for (const match of html.matchAll(faqRegex)) {
+    const question = htmlToPlainText(match[1] || "");
+    const answerHtml = (match[2] || "").trim();
+    const answerText = htmlToPlainText(answerHtml);
+
+    if (!question || !answerText) continue;
+
+    faqs.push({
+      question,
+      answerHtml,
+      answerText,
+    });
+  }
+
+  return faqs;
+}
 
 
 /* =================== SEO =================== */
@@ -800,7 +842,7 @@ export default async function BlogDetailPage({
 
 
   const readTime = readingTime(post.content);
-
+  const faqs = extractFAQs(post.content);
   const isoDate = toISO(post.publishedAt);
 
   const year = new Date().getFullYear();
@@ -934,7 +976,20 @@ export default async function BlogDetailPage({
     ],
 
   };
-
+  const jsonLdFAQ = faqs.length
+  ? {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: faq.answerText,
+        },
+      })),
+    }
+  : null;
 
 
   return (
@@ -1195,9 +1250,6 @@ export default async function BlogDetailPage({
 >
   <ArticleContentRenderer content={post.content} />
 </section>
-
-
-
         {/* Footer */}
 
         <footer className="mt-16 sm:mt-20 md:mt-24 pt-8 sm:pt-10 border-t border-white/10 text-white/60 text-xs sm:text-sm">
@@ -1351,41 +1403,29 @@ export default async function BlogDetailPage({
         {CODE_ENHANCE_SCRIPT}
 
       </Script>
-
-
-
       {/* Article Structured Data */}
-
       <script
-
         type="application/ld+json"
-
         dangerouslySetInnerHTML={{
-
           __html: JSON.stringify(jsonLdArticle),
-
         }}
-
       />
-
-
-
       {/* Breadcrumb Structured Data */}
-
       <script
-
         type="application/ld+json"
-
         dangerouslySetInnerHTML={{
-
           __html: JSON.stringify(jsonLdBreadcrumb),
-
         }}
-
       />
-
-
-
+      {/* FAQ Structured Data */}
+{jsonLdFAQ && (
+  <script
+    type="application/ld+json"
+    dangerouslySetInnerHTML={{
+      __html: JSON.stringify(jsonLdFAQ).replace(/</g, "\\u003c"),
+    }}
+  />
+)}
     </main>
 
   );
