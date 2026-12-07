@@ -1,21 +1,31 @@
+
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { prisma } from "@/lib/prisma";
-
 import PortfolioClient from "../../PortfolioClient";
 
 import {
   CATEGORY_LIST,
-  CategoryValue,
-  CategoryOrAll,
+  deriveCategory,
+  labelForCategory,
+  type CategoryValue,
+  type CategoryOrAll,
 } from "@/lib/categories";
+
+/* ================= CONSTANTS ================= */
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
   "https://fertechtive.vercel.app";
 
+const PERSON_ID = `${SITE_URL}/#person`;
+const WEBSITE_ID = `${SITE_URL}/#website`;
+const PORTFOLIO_COLLECTION_ID = `${SITE_URL}/portfolio#collection`;
+
 const PAGE_SIZE = 6;
+
+/* ================= TYPES ================= */
 
 type ProjectLike = {
   id: string;
@@ -27,14 +37,15 @@ type ProjectLike = {
   category?: string | null;
   thumbnailUrl?: string | null;
   published?: boolean | null;
+  categoryDerived?: CategoryValue;
 };
 
 type Totals = Record<"all" | CategoryValue, number>;
 
-/* ================= CATEGORY ================= */
+/* ================= HELPERS ================= */
 
 function getCategory(value: string): CategoryValue | null {
-  const normalized = value.toLowerCase();
+  const normalized = value.trim().toLowerCase();
 
   const category = CATEGORY_LIST.find(
     (item) => item.value === normalized,
@@ -45,6 +56,16 @@ function getCategory(value: string): CategoryValue | null {
   }
 
   return category.value;
+}
+
+function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+function getCategoryDescription(category: CategoryValue): string {
+  const label = labelForCategory(category);
+
+  return `Kumpulan proyek ${label} karya Ferdy Salsabilla, mencakup project, eksperimen, dan karya digital yang terdokumentasi di Fertechtive.`;
 }
 
 /* ================= SEO ================= */
@@ -60,7 +81,9 @@ export async function generateMetadata({
 
   if (!selected) {
     return {
-      title: "Kategori Portfolio Tidak Ditemukan",
+      title: {
+        absolute: "Kategori Portfolio Tidak Ditemukan | Fertechtive",
+      },
       robots: {
         index: false,
         follow: false,
@@ -68,19 +91,23 @@ export async function generateMetadata({
     };
   }
 
+  const label = labelForCategory(selected);
+
   const canonical =
     `${SITE_URL}/portfolio/category/${selected}`;
 
   const title =
-    `${selected.toUpperCase()} - Portfolio`;
+    `${label} - Portfolio Ferdy Salsabilla`;
 
   const description =
-    `Kumpulan proyek ${selected.toUpperCase()} karya Ferdy Salsabilla, mencakup project, eksperimen, dan karya digital yang terdokumentasi di Fertechtive.`;
+    getCategoryDescription(selected);
 
   return {
     metadataBase: new URL(SITE_URL),
 
-    title,
+    title: {
+      absolute: title,
+    },
 
     description,
 
@@ -133,6 +160,14 @@ export default async function CategoryPage({
     return notFound();
   }
 
+  const label = labelForCategory(selected);
+
+  const canonical =
+    `${SITE_URL}/portfolio/category/${selected}`;
+
+  const description =
+    getCategoryDescription(selected);
+
   /* ================= DATABASE ================= */
 
   const projectsRaw = await prisma.project.findMany({
@@ -153,36 +188,32 @@ export default async function CategoryPage({
   const projects =
     projectsRaw as unknown as ProjectLike[];
 
+  /* ================= CATEGORY PROCESSING ================= */
+
+  const enriched: ProjectLike[] = projects.map((project) => ({
+    ...project,
+    categoryDerived: deriveCategory(project),
+  }));
+
   /* ================= FILTER ================= */
 
-  const filtered = projects
-    .filter(
-      (project) =>
-        project.category === selected,
-    )
-    .map((project) => ({
-      ...project,
-      categoryDerived: selected,
-    }));
+  const filtered = enriched.filter(
+    (project) => project.categoryDerived === selected,
+  );
 
   /* ================= TOTALS ================= */
 
   const totals: Totals = {
-    all: projects.length,
+    all: enriched.length,
     programming: 0,
     uiux: 0,
     graphic: 0,
     marketing: 0,
   };
 
-  for (const project of projects) {
-    if (
-      project.category &&
-      project.category in totals
-    ) {
-      totals[
-        project.category as keyof Totals
-      ] += 1;
+  for (const project of enriched) {
+    if (project.categoryDerived) {
+      totals[project.categoryDerived] += 1;
     }
   }
 
@@ -192,55 +223,72 @@ export default async function CategoryPage({
 
   const totalPages = Math.max(
     1,
-    Math.ceil(
-      totalItems / PAGE_SIZE,
-    ),
+    Math.ceil(totalItems / PAGE_SIZE),
   );
 
   const currentPage = 1;
 
-  const items = filtered.slice(
-    0,
-    PAGE_SIZE,
-  );
+  const items = filtered.slice(0, PAGE_SIZE);
 
   /* ================= STRUCTURED DATA ================= */
 
   const structuredData = {
     "@context": "https://schema.org",
-
     "@type": "CollectionPage",
 
-    "@id":
-      `${SITE_URL}/portfolio/category/${selected}#collection`,
+    "@id": `${canonical}#collection`,
 
-    name:
-      `${selected.toUpperCase()} - Portfolio`,
+    name: `${label} - Portfolio Ferdy Salsabilla`,
 
-    description:
-      `Kumpulan proyek ${selected.toUpperCase()} karya Ferdy Salsabilla.`,
+    description,
 
-    url:
-      `${SITE_URL}/portfolio/category/${selected}`,
+    url: canonical,
 
     inLanguage: "id-ID",
 
     isPartOf: {
-      "@type": "CollectionPage",
-      "@id":
-        `${SITE_URL}/portfolio#collection`,
-      url:
-        `${SITE_URL}/portfolio`,
-      name:
-        "Portfolio Ferdy Salsabilla",
+      "@id": PORTFOLIO_COLLECTION_ID,
     },
 
     author: {
-      "@type": "Person",
-      "@id": `${SITE_URL}#person`,
-      name: "Ferdy Salsabilla",
-      url: `${SITE_URL}/about`,
+      "@id": PERSON_ID,
     },
+
+    publisher: {
+      "@id": PERSON_ID,
+    },
+
+    mainEntity: {
+      "@id": `${canonical}#project-list`,
+    },
+
+    about: {
+      "@id": PERSON_ID,
+    },
+  };
+
+  /* ================= PROJECT LIST STRUCTURED DATA ================= */
+
+  const projectListStructuredData = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+
+    "@id": `${canonical}#project-list`,
+
+    name: `Daftar Proyek ${label}`,
+
+    numberOfItems: totalItems,
+
+    itemListOrder: "https://schema.org/ItemListOrderDescending",
+
+    itemListElement: items.map((project, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+
+      url: `${SITE_URL}/portfolio/${project.slug}`,
+
+      name: project.title || "Portfolio Project",
+    })),
   };
 
   /* ================= RENDER ================= */
@@ -250,9 +298,7 @@ export default async function CategoryPage({
       <PortfolioClient
         items={items}
         totals={totals}
-        selected={
-          selected as CategoryOrAll
-        }
+        selected={selected as CategoryOrAll}
         currentPage={currentPage}
         totalPages={totalPages}
       />
@@ -260,10 +306,14 @@ export default async function CategoryPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html:
-            JSON.stringify(
-              structuredData,
-            ),
+          __html: serializeJsonLd(structuredData),
+        }}
+      />
+
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(projectListStructuredData),
         }}
       />
     </>

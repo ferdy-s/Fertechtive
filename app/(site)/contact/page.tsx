@@ -1,54 +1,79 @@
+
 import type { Metadata } from "next";
 import ContactClient from "./ContactClient";
+
+/* ================= SEO CONSTANTS ================= */
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
   "https://fertechtive.vercel.app";
 
-const title = "Kontak - Hubungi Full Stack Developer Indonesia";
+const SITE_NAME = "Fertechtive";
+
+const PERSON_ID = `${SITE_URL}/#person`;
+const WEBSITE_ID = `${SITE_URL}/#website`;
+
+const PAGE_URL = `${SITE_URL}/contact`;
+const OG_IMAGE = `${SITE_URL}/kontak_ferdy_salsabilla.webp`;
+
+const title = "Kontak Ferdy Salsabilla | Full Stack Developer";
 
 const description =
-  "Hubungi Ferdy Salsabilla, Full Stack Developer untuk membangun solusi web, mobile, dan AI yang andal dan scalable melalui proyek, kolaborasi, atau pengembangan produk digital sesuai kebutuhan.";
+  "Hubungi Ferdy Salsabilla, Full Stack Developer Indonesia untuk kolaborasi, pengembangan website, aplikasi, dan solusi digital sesuai kebutuhan bisnis.";
 
-const url = `${SITE_URL}/contact`;
-const image = `${SITE_URL}/kontak_ferdy_salsabilla.webp`;
+/* ================= JSON-LD UTILS ================= */
+
+const serializeJsonLd = (data: unknown) =>
+  JSON.stringify(data).replace(/</g, "\\u003c");
+
+/* ================= METADATA ================= */
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
 
-  title,
+  title: {
+    absolute: title,
+  },
+
   description,
 
   keywords: [
-    "Kontak Full Stack Developer",
-    "Hire Full Stack Developer Indonesia",
-    "Jasa UI UX Designer",
-    "Hubungi Ferdy Salsabilla",
-    "Kolaborasi Digital Project",
-    "Frontend Developer Indonesia",
+    "Kontak Ferdy Salsabilla",
+    "Full Stack Developer Indonesia",
+    "Hire Full Stack Developer",
+    "Kolaborasi Pengembangan Website",
+    "Jasa Pengembangan Aplikasi",
+    "Software Developer Indonesia",
+    "Digital Product Development",
   ],
 
-  authors: [{ name: "Ferdy Salsabilla" }],
+  authors: [
+    {
+      name: "Ferdy Salsabilla",
+      url: `${SITE_URL}/about`,
+    },
+  ],
+
   creator: "Ferdy Salsabilla",
-  publisher: "Fertechtive",
+  publisher: SITE_NAME,
 
   alternates: {
-    canonical: url,
+    canonical: PAGE_URL,
   },
 
   openGraph: {
-    type: "profile",
+    type: "website",
     locale: "id_ID",
-    url,
-    siteName: "Fertechtive",
+    url: PAGE_URL,
+    siteName: SITE_NAME,
     title,
     description,
     images: [
       {
-        url: image,
+        url: OG_IMAGE,
         width: 1200,
         height: 630,
-        alt: "Kontak Ferdy Salsabilla – Full Stack Developer",
+        alt: "Kontak Ferdy Salsabilla - Full Stack Developer",
       },
     ],
   },
@@ -57,13 +82,13 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title,
     description,
-    images: [image],
-    creator: "@username",
+    images: [OG_IMAGE],
   },
 
   robots: {
     index: true,
     follow: true,
+
     googleBot: {
       index: true,
       follow: true,
@@ -76,42 +101,66 @@ export const metadata: Metadata = {
   category: "technology",
 };
 
+/* ================= CONTACT PAGE ================= */
+
 export default function Page() {
   const structuredData = {
     "@context": "https://schema.org",
-    "@type": "ContactPage",
-    "@id": `${url}#contact`,
-    url,
-    name: "Kontak Ferdy Salsabilla",
-    description,
-    image: {
-      "@type": "ImageObject",
-      url: image,
-      contentUrl: image,
-      width: 1200,
-      height: 630,
-      caption: "Kontak Ferdy Salsabilla – Full Stack Developer",
-    },
-    mainEntity: {
-      "@type": "Person",
-      "@id": `${SITE_URL}#person`,
-      name: "Ferdy Salsabilla",
-      jobTitle: "Full Stack Developer",
-      url: SITE_URL,
-      image: {
-        "@type": "ImageObject",
-        url: image,
-        contentUrl: image,
-        width: 1200,
-        height: 630,
+
+    "@graph": [
+      {
+        "@type": "ContactPage",
+        "@id": `${PAGE_URL}#contact`,
+
+        url: PAGE_URL,
+        name: title,
+        description,
+        inLanguage: "id-ID",
+
+        isPartOf: {
+          "@id": WEBSITE_ID,
+        },
+
+        about: {
+          "@id": PERSON_ID,
+        },
+
+        mainEntity: {
+          "@id": PERSON_ID,
+        },
+
+        primaryImageOfPage: {
+          "@type": "ImageObject",
+          "@id": `${PAGE_URL}#primaryimage`,
+          url: OG_IMAGE,
+          contentUrl: OG_IMAGE,
+          width: 1200,
+          height: 630,
+          caption: "Kontak Ferdy Salsabilla",
+        },
       },
-      contactPoint: {
-        "@type": "ContactPoint",
-        contactType: "Customer Support",
-        email: "fertechtive@gmail.com",
-        availableLanguage: ["Indonesian", "English"],
+
+      /*
+       * Melengkapi entitas Person global dari layout.tsx.
+       * Properti identitas Person tidak diduplikasi.
+       * Node ini menggunakan @id yang sama sehingga
+       * informasi ContactPoint terhubung ke Person global.
+       */
+
+      {
+        "@type": "Person",
+        "@id": PERSON_ID,
+
+        contactPoint: {
+          "@type": "ContactPoint",
+          "@id": `${PAGE_URL}#contactpoint`,
+          contactType: "Professional Inquiries",
+          email: "fertechtive@gmail.com",
+          availableLanguage: ["Indonesian", "English"],
+          url: PAGE_URL,
+        },
       },
-    },
+    ],
   };
 
   return (
@@ -121,7 +170,7 @@ export default function Page() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(structuredData),
+          __html: serializeJsonLd(structuredData),
         }}
       />
     </>

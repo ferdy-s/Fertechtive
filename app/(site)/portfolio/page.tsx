@@ -1,29 +1,64 @@
+
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 
 import {
   CATEGORY_LIST,
-  CategoryValue,
-  CategoryOrAll,
+  type CategoryValue,
+  type CategoryOrAll,
   deriveCategory,
 } from "@/lib/categories";
 
 import PortfolioClient from "./PortfolioClient";
 
-/* =================== Constants =================== */
+/* =====================================================
+   GLOBAL CONFIGURATION
+===================================================== */
 
 export const dynamic = "force-dynamic";
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-  "https://fertechtive.vercel.app";
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  "https://fertechtive.vercel.app"
+).replace(/\/$/, "");
 
-const title = "Portfolio - Web Developer Terbaik";
+const PERSON_ID = `${SITE_URL}/#person`;
+const WEBSITE_ID = `${SITE_URL}/#website`;
+
+const PAGE_URL = `${SITE_URL}/portfolio`;
+
+const OG_IMAGE =
+  `${SITE_URL}/portfolio_fertechtive_ferdy_salsabilla.webp`;
+
+const PAGE_SIZE = 6;
+
+/* =====================================================
+   SEO CONFIGURATION
+===================================================== */
+
+const title =
+  "Portfolio Ferdy Salsabilla | Full Stack Developer";
 
 const description =
-  "Kumpulan proyek Full Stack Developer, UI/UX Design, dan Digital Creative karya Ferdy Salsabilla. Dibangun dengan fokus pada performa, skalabilitas, aksesibilitas, dan pengalaman pengguna modern.";
+  "Jelajahi portfolio Ferdy Salsabilla, Full Stack Developer Indonesia dengan karya pengembangan website, aplikasi, UI/UX Design, dan solusi digital yang berfokus pada performa, skalabilitas, dan pengalaman pengguna.";
 
-/* =================== SEO =================== */
+/* =====================================================
+   HELPERS
+===================================================== */
+
+function getFirstParam(
+  value: string | string[] | undefined
+): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+/* =====================================================
+   SEO METADATA
+===================================================== */
 
 export async function generateMetadata({
   searchParams,
@@ -34,54 +69,35 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const params = await searchParams;
 
+  const rawCategory = getFirstParam(params?.category);
+  const rawPage = getFirstParam(params?.page);
+
   const hasCategory =
-    typeof params?.category === "string" &&
-    params.category.trim() !== "" &&
-    params.category.toLowerCase() !== "all";
+    typeof rawCategory === "string" &&
+    rawCategory.trim() !== "" &&
+    rawCategory.toLowerCase() !== "all";
 
   const hasPage =
-    typeof params?.page === "string" &&
-    params.page !== "" &&
-    params.page !== "1";
+    typeof rawPage === "string" &&
+    rawPage.trim() !== "" &&
+    rawPage !== "1";
 
   const isFilteredOrPaginated =
     hasCategory || hasPage;
 
-  const canonical = `${SITE_URL}/portfolio`;
-
   return {
     metadataBase: new URL(SITE_URL),
 
-    title,
+    // Absolute mencegah template title global
+    // menambahkan suffix Fertechtive sekali lagi.
+    title: {
+      absolute: title,
+    },
+
     description,
 
     alternates: {
-      canonical,
-    },
-
-    openGraph: {
-      type: "website",
-      locale: "id_ID",
-      url: canonical,
-      siteName: "Fertechtive",
-      title,
-      description,
-
-      images: [
-        {
-          url: `${SITE_URL}/portfolio_fertechtive_ferdy_salsabilla.webp`,
-          width: 1200,
-          height: 630,
-          alt: "Portfolio Full Stack Developer – Fertechtive",
-        },
-      ],
-    },
-
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: [`${SITE_URL}/portfolio_fertechtive_ferdy_salsabilla.webp`],
+      canonical: PAGE_URL,
     },
 
     robots: {
@@ -96,10 +112,40 @@ export async function generateMetadata({
         "max-video-preview": -1,
       },
     },
+
+    openGraph: {
+      type: "website",
+      locale: "id_ID",
+      url: PAGE_URL,
+      siteName: "Fertechtive",
+
+      title,
+      description,
+
+      images: [
+        {
+          url: OG_IMAGE,
+          width: 1200,
+          height: 630,
+          alt: "Portfolio Ferdy Salsabilla - Full Stack Developer",
+        },
+      ],
+    },
+
+    twitter: {
+      card: "summary_large_image",
+
+      title,
+      description,
+
+      images: [OG_IMAGE],
+    },
   };
 }
 
-/* =================== Types =================== */
+/* =====================================================
+   TYPES
+===================================================== */
 
 type ProjectLike = {
   id: string;
@@ -113,7 +159,9 @@ type ProjectLike = {
 
 type Totals = Record<"all" | CategoryValue, number>;
 
-/* =================== PAGE =================== */
+/* =====================================================
+   PAGE
+===================================================== */
 
 export default async function Page({
   searchParams,
@@ -138,11 +186,11 @@ export default async function Page({
      CATEGORY
   ============================================ */
 
-  const rawCat = params?.category;
+  const rawCategory = getFirstParam(params?.category);
 
-  const active = (
-    Array.isArray(rawCat) ? rawCat[0] : rawCat
-  )?.toLowerCase() as CategoryOrAll | undefined;
+  const active = rawCategory?.toLowerCase() as
+    | CategoryOrAll
+    | undefined;
 
   const selected: CategoryOrAll =
     CATEGORY_LIST.find(
@@ -154,16 +202,10 @@ export default async function Page({
      PAGINATION
   ============================================ */
 
-  const PAGE_SIZE = 6;
-
-  const rawPage = params?.page;
-
-  const pageParam = Array.isArray(rawPage)
-    ? rawPage[0]
-    : rawPage;
+  const rawPage = getFirstParam(params?.page);
 
   const pageFromQuery = Number.parseInt(
-    pageParam || "1",
+    rawPage || "1",
     10
   );
 
@@ -197,9 +239,7 @@ export default async function Page({
   const dbDuration = performance.now() - dbStart;
 
   console.log(
-    `[Portfolio Performance] DB query: ${dbDuration.toFixed(
-      2
-    )}ms`
+    `[Portfolio Performance] DB query: ${dbDuration.toFixed(2)}ms`
   );
 
   /* ============================================
@@ -269,13 +309,12 @@ export default async function Page({
     performance.now() - processingStart;
 
   console.log(
-    `[Portfolio Performance] Processing: ${processingDuration.toFixed(
-      2
-    )}ms`
+    `[Portfolio Performance] Processing: ${processingDuration.toFixed(2)}ms`
   );
 
   /* ============================================
      STRUCTURED DATA
+     CollectionPage -> WebSite + Person
   ============================================ */
 
   const structuredData = {
@@ -283,24 +322,26 @@ export default async function Page({
 
     "@type": "CollectionPage",
 
-    "@id": `${SITE_URL}/portfolio#collection`,
+    "@id": `${PAGE_URL}#collection`,
 
     name: "Portfolio Ferdy Salsabilla",
 
     description,
 
-    url: `${SITE_URL}/portfolio`,
+    url: PAGE_URL,
 
     inLanguage: "id-ID",
 
+    isPartOf: {
+      "@id": WEBSITE_ID,
+    },
+
     author: {
-      "@type": "Person",
+      "@id": PERSON_ID,
+    },
 
-      "@id": `${SITE_URL}#person`,
-
-      name: "Ferdy Salsabilla",
-
-      url: `${SITE_URL}/about`,
+    publisher: {
+      "@id": PERSON_ID,
     },
   };
 
@@ -312,9 +353,7 @@ export default async function Page({
     performance.now() - pageStart;
 
   console.log(
-    `[Portfolio Performance] Total: ${totalDuration.toFixed(
-      2
-    )}ms`
+    `[Portfolio Performance] Total: ${totalDuration.toFixed(2)}ms`
   );
 
   /* ============================================
@@ -331,12 +370,12 @@ export default async function Page({
         totalPages={totalPages}
       />
 
+      {/* PORTFOLIO STRUCTURED DATA */}
       <script
+        id="portfolio-structured-data"
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
-            structuredData
-          ),
+          __html: serializeJsonLd(structuredData),
         }}
       />
     </>

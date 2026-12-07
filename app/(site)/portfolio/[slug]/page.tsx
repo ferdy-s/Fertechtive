@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+
 import LightboxGallery from "@/components/LightboxGallery";
 import ProjectContentRenderer from "@/components/portfolio/ProjectContentRenderer";
 
@@ -11,6 +12,10 @@ import ProjectContentRenderer from "@/components/portfolio/ProjectContentRendere
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
   "https://fertechtive.vercel.app";
+
+const PERSON_ID = `${SITE_URL}/#person`;
+const WEBSITE_ID = `${SITE_URL}/#website`;
+const PORTFOLIO_COLLECTION_ID = `${SITE_URL}/portfolio#collection`;
 
 /* =================== Helpers =================== */
 
@@ -34,6 +39,9 @@ const toAbsoluteUrl = (value?: string | null) => {
     : `${SITE_URL}/${value}`;
 };
 
+const serializeJsonLd = (data: unknown) =>
+  JSON.stringify(data).replace(/</g, "\\u003c");
+
 /* =================== Metadata =================== */
 
 export async function generateMetadata({
@@ -53,13 +61,20 @@ export async function generateMetadata({
       metaDescription: true,
       ogImage: true,
       thumbnailUrl: true,
+      published: true,
       publishedAt: true,
     },
   });
 
-  if (!project || !project.publishedAt) {
+  if (
+    !project ||
+    !project.published ||
+    !project.publishedAt
+  ) {
     return {
-      title: "Project Tidak Ditemukan | Fertechtive",
+      title: {
+        absolute: "Project Tidak Ditemukan | Fertechtive",
+      },
       description: "Project yang Anda cari tidak tersedia.",
       robots: {
         index: false,
@@ -87,7 +102,10 @@ export async function generateMetadata({
   return {
     metadataBase: new URL(SITE_URL),
 
-    title,
+    title: {
+      absolute: title,
+    },
+
     description,
 
     alternates: {
@@ -97,6 +115,7 @@ export async function generateMetadata({
     robots: {
       index: true,
       follow: true,
+
       googleBot: {
         index: true,
         follow: true,
@@ -145,7 +164,11 @@ export default async function PortfolioDetailPage({
     where: { slug },
   });
 
-  if (!project || !project.publishedAt) {
+  if (
+    !project ||
+    !project.published ||
+    !project.publishedAt
+  ) {
     return notFound();
   }
 
@@ -203,26 +226,25 @@ export default async function PortfolioDetailPage({
     image: [coverUrl],
     inLanguage: "id-ID",
 
+    isPartOf: {
+      "@id": PORTFOLIO_COLLECTION_ID,
+    },
+
     author: {
-      "@type": "Person",
-      "@id": `${SITE_URL}#person`,
-      name: "Ferdy Salsabilla",
-      url: `${SITE_URL}/about`,
+      "@id": PERSON_ID,
     },
 
     creator: {
-      "@type": "Person",
-      "@id": `${SITE_URL}#person`,
-      name: "Ferdy Salsabilla",
-      url: `${SITE_URL}/about`,
+      "@id": PERSON_ID,
     },
 
-    ...(project.publishedAt
+    ...(project.createdAt
       ? {
           dateCreated: project.createdAt.toISOString(),
-          datePublished: project.publishedAt.toISOString(),
         }
       : {}),
+
+    datePublished: project.publishedAt.toISOString(),
 
     ...(category
       ? {
@@ -418,14 +440,14 @@ export default async function PortfolioDetailPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(structuredData),
+          __html: serializeJsonLd(structuredData),
         }}
       />
 
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(breadcrumbData),
+          __html: serializeJsonLd(breadcrumbData),
         }}
       />
 

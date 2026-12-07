@@ -1,8 +1,15 @@
+
 import type { Metadata } from "next";
+
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
+
 import PortfolioClient from "../../PortfolioClient";
-import { CATEGORY_LIST, CategoryValue } from "@/lib/categories";
+
+import {
+  deriveCategory,
+  type CategoryValue,
+} from "@/lib/categories";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
@@ -37,17 +44,19 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { page } = await params;
 
-  const canonical = `${SITE_URL}/portfolio`;
+  const pageNumber = Number(page);
 
   return {
     metadataBase: new URL(SITE_URL),
 
-    title: `Portfolio - Halaman ${page}`,
+    title: {
+      absolute: `Portfolio Ferdy Salsabilla - Halaman ${pageNumber}`,
+    },
 
     description,
 
     alternates: {
-      canonical,
+      canonical: `${SITE_URL}/portfolio`,
     },
 
     robots: {
@@ -106,13 +115,24 @@ export default async function PortfolioPageNumber({
 
   const projects = projectsRaw as unknown as ProjectLike[];
 
+  /* ================= CATEGORY DERIVATION ================= */
+
+  const enrichedProjects = projects.map((project) => ({
+    ...project,
+
+    categoryDerived: deriveCategory({
+      category: project.category,
+      tags: project.tags,
+      title: project.title,
+      description: project.description,
+    }),
+  }));
+
   /* ================= PAGINATION ================= */
 
-  const totalItems = projects.length;
+  const totalItems = enrichedProjects.length;
 
-  const totalPages = Math.ceil(
-    totalItems / PAGE_SIZE,
-  );
+  const totalPages = Math.ceil(totalItems / PAGE_SIZE);
 
   if (pageNumber > totalPages) {
     return notFound();
@@ -120,55 +140,24 @@ export default async function PortfolioPageNumber({
 
   const start = (pageNumber - 1) * PAGE_SIZE;
 
-  /* ================= CATEGORY ================= */
-
-  const validCategories = new Set(
-    CATEGORY_LIST
-      .filter(
-        (category) =>
-          category.value !== "all",
-      )
-      .map(
-        (category) =>
-          category.value,
-      ),
+  const items = enrichedProjects.slice(
+    start,
+    start + PAGE_SIZE,
   );
-
-  const items = projects
-    .slice(
-      start,
-      start + PAGE_SIZE,
-    )
-    .map((project) => ({
-      ...project,
-
-      categoryDerived:
-        project.category &&
-        validCategories.has(
-          project.category as CategoryValue,
-        )
-          ? (project.category as CategoryValue)
-          : undefined,
-    }));
 
   /* ================= TOTALS ================= */
 
   const totals: Totals = {
-    all: projects.length,
+    all: enrichedProjects.length,
     programming: 0,
     uiux: 0,
     graphic: 0,
     marketing: 0,
   };
 
-  for (const project of projects) {
-    if (
-      project.category &&
-      project.category in totals
-    ) {
-      totals[
-        project.category as keyof Totals
-      ] += 1;
+  for (const project of enrichedProjects) {
+    if (project.categoryDerived) {
+      totals[project.categoryDerived] += 1;
     }
   }
 

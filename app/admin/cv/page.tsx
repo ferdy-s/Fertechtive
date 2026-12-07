@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma";
-import { createCvRequest } from "@/app/admin/cv/actions";
 import { toggleVerify, approve, remove } from "./actions";
 
 export default async function AdminCvPage() {

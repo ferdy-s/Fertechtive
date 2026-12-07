@@ -1,7 +1,9 @@
+
 import type { MetadataRoute } from "next";
 
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://fertechtive.vercel.app";
+  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
+  "https://fertechtive.vercel.app";
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -11,6 +13,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: "/",
       },
     ],
+
     sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

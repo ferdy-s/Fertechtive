@@ -176,25 +176,20 @@ export async function generateMetadata({
 
 
 
-  if (!post) {
+ 
+if (!post || !post.publishedAt) {
+  return {
+    title: {
+      absolute: "Artikel tidak ditemukan | Fertechtive",
+    },
+    description: "Artikel yang Anda cari tidak tersedia.",
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
-    return {
-
-      title: "Artikel tidak ditemukan | Fertechtive",
-
-      description: "Artikel yang Anda cari tidak tersedia.",
-
-      robots: {
-
-        index: false,
-
-        follow: false,
-
-      },
-
-    };
-
-  }
 
 
 
@@ -233,24 +228,17 @@ export async function generateMetadata({
 
 
   return {
+ metadataBase: new URL(SITE_URL),
 
-    metadataBase: new URL(SITE_URL),
+  title: {
+    absolute: title,
+  },
 
+  description,
 
-
-    title,
-
-
-
-    description,
-
-
-
-    alternates: {
-
-      canonical,
-
-    },
+  alternates: {
+    canonical,
+  },
 
 
 
@@ -1244,11 +1232,13 @@ export default async function BlogDetailPage({
 
         {/* Content */}
 
-       <section
+      {/* Article Content + FAQ Accordion */}
+
+<section
   className="rich"
   itemProp="articleBody"
 >
-  <ArticleContentRenderer content={post.content} />
+  <ArticleContentRenderer content={post.content ?? ""} />
 </section>
         {/* Footer */}
 
