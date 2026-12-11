@@ -2,7 +2,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { supabaseClient } from "@/lib/supabase-client";
 import {
   ImagePlus,
   Star,
@@ -167,43 +166,31 @@ export default function ProjectUpload({
 
     try {
       for (const file of selected) {
-        try {
-          const safeName = file.name.replace(
-            /[^a-zA-Z0-9._-]/g,
-            "-",
-          );
+  try {
+    const formData = new FormData();
+    formData.append("file", file);
 
-          const filePath = `projects/${crypto.randomUUID()}-${safeName}`;
+    const response = await fetch("/api/upload", {
+      method: "POST",
+      body: formData,
+    });
 
-          const { error } = await supabaseClient.storage
-            .from("projects")
-            .upload(filePath, file, {
-              contentType: file.type,
-              upsert: false,
-            });
+    const result = await response.json();
 
-          if (error) {
-            throw error;
-          }
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "Upload gagal.");
+    }
 
-          const { data } = supabaseClient.storage
-            .from("projects")
-            .getPublicUrl(filePath);
+    uploaded.push(result.url);
+  } catch (error) {
+    console.error(
+      `[ProjectUpload] Gagal mengunggah ${file.name}:`,
+      error,
+    );
 
-          if (!data?.publicUrl) {
-            throw new Error("Public URL tidak tersedia.");
-          }
-
-          uploaded.push(data.publicUrl);
-        } catch (error) {
-          console.error(
-            `[ProjectUpload] Gagal mengunggah ${file.name}:`,
-            error,
-          );
-
-          failed.push(file.name);
-        }
-      }
+    failed.push(file.name);
+  }
+}
 
       if (uploaded.length > 0) {
         const nextImages = [...images, ...uploaded];

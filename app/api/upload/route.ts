@@ -1,46 +1,48 @@
+
 import { NextResponse } from "next/server";
-import crypto from "crypto";
-import path from "path";
-import { supabase } from "@/lib/supabase";
+import { getServerSession } from "next-auth";
+
+import { authOptions } from "@/lib/auth";
+import { uploadOptimizedImage } from "@/lib/image-storage";
+
+export const runtime = "nodejs";
 
 export async function POST(req: Request) {
-  const formData = await req.formData();
-  const file = formData.get("file") as File;
+  const session = await getServerSession(authOptions);
 
-  if (!file) {
+  if (!session?.user?.id || session.user.role !== "ADMIN") {
     return NextResponse.json(
-      { error: "File tidak ditemukan" },
-      { status: 400 }
+      { error: "Akses ditolak." },
+      { status: 401 },
     );
   }
 
-  const buffer = Buffer.from(await file.arrayBuffer());
+  try {
+    const formData = await req.formData();
+    const file = formData.get("file");
 
-  const ext = path.extname(file.name);
-  const filename = `${crypto.randomUUID()}${ext}`;
+    if (!(file instanceof File)) {
+      return NextResponse.json(
+        { error: "File gambar tidak ditemukan." },
+        { status: 400 },
+      );
+    }
 
-  const filePath = `uploads/${filename}`;
+    const result = await uploadOptimizedImage(file, "uploads");
 
-  // Upload ke Supabase
-  const { error } = await supabase.storage
-    .from("projects")
-    .upload(filePath, buffer, {
-      contentType: file.type,
-      upsert: true,
+    return NextResponse.json({
+      success: true,
+      ...result,
     });
-
-  if (error) {
+  } catch (error) {
     return NextResponse.json(
-      { error: error.message },
-      { status: 500 }
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Gagal memproses gambar.",
+      },
+      { status: 400 },
     );
   }
-
-  const { data } = supabase.storage
-    .from("projects")
-    .getPublicUrl(filePath);
-
-  return NextResponse.json({
-    url: data.publicUrl,
-  });
 }
