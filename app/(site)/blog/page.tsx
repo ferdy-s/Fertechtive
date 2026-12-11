@@ -111,13 +111,30 @@ export async function generateMetadata({
   const params = await searchParams;
 
   const q = params.q?.trim() ?? "";
-  const cat = params.cat?.trim().toLowerCase() ?? "all";
-  const page = params.page?.trim() ?? "1";
+const cat = params.cat?.trim().toLowerCase() ?? "all";
+const page = params.page?.trim() ?? "1";
 
-  const hasQuery =
-    Boolean(q) ||
-    (Boolean(cat) && cat !== "all") ||
-    (Boolean(page) && page !== "1");
+// Hanya pencarian internal yang menggunakan noindex.
+const hasSearchQuery = Boolean(q);
+
+// Susun canonical berdasarkan kategori dan pagination.
+const canonicalParams = new URLSearchParams();
+
+if (cat !== "all") {
+  canonicalParams.set("cat", cat);
+}
+
+if (page !== "1") {
+  canonicalParams.set("page", page);
+}
+
+if (q) {
+  canonicalParams.set("q", q);
+}
+
+const canonicalUrl = canonicalParams.size
+  ? `${BLOG_URL}?${canonicalParams.toString()}`
+  : BLOG_URL;
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -139,9 +156,9 @@ export async function generateMetadata({
       "Digital Product Development",
     ],
 
-    alternates: {
-      canonical: BLOG_URL,
-    },
+   alternates: {
+  canonical: canonicalUrl,
+},
 
     authors: [
       {
@@ -178,17 +195,17 @@ export async function generateMetadata({
     },
 
     robots: {
-      index: !hasQuery,
-      follow: true,
+  index: !hasSearchQuery,
+  follow: true,
 
-      googleBot: {
-        index: !hasQuery,
-        follow: true,
-        "max-image-preview": "large",
-        "max-video-preview": -1,
-        "max-snippet": -1,
-      },
-    },
+  googleBot: {
+    index: !hasSearchQuery,
+    follow: true,
+    "max-image-preview": "large",
+    "max-video-preview": -1,
+    "max-snippet": -1,
+  },
+},
   };
 }
 

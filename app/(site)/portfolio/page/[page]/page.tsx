@@ -46,32 +46,32 @@ export async function generateMetadata({
 
   const pageNumber = Number(page);
 
-  return {
-    metadataBase: new URL(SITE_URL),
+ return {
+  metadataBase: new URL(SITE_URL),
 
-    title: {
-      absolute: `Portfolio Ferdy Salsabilla - Halaman ${pageNumber}`,
-    },
+  title: {
+    absolute: `Portfolio Ferdy Salsabilla - Halaman ${pageNumber}`,
+  },
 
-    description,
+  description: `${description} Lihat kumpulan proyek pada halaman ${pageNumber}.`,
 
-    alternates: {
-      canonical: `${SITE_URL}/portfolio`,
-    },
+  alternates: {
+    canonical: `${SITE_URL}/portfolio/page/${pageNumber}`,
+  },
 
-    robots: {
-      index: false,
+  robots: {
+    index: true,
+    follow: true,
+
+    googleBot: {
+      index: true,
       follow: true,
-
-      googleBot: {
-        index: false,
-        follow: true,
-        "max-image-preview": "large",
-        "max-snippet": -1,
-        "max-video-preview": -1,
-      },
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
     },
-  };
+  },
+};
 }
 
 /* ================= PAGE ================= */
